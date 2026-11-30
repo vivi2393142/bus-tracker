@@ -27,6 +27,10 @@ function localApiDevPlugin(): Plugin {
         };
 
         try {
+          if (pathname === '/api/auth/me') {
+            return sendJson(200, { authenticated: true, mode: 'none' });
+          }
+
           if (pathname === '/api/tdx-token') {
             const token = await getTdxToken();
             const expiresInSeconds = Math.max(

@@ -9,7 +9,11 @@ import type {
   TdxCityScope,
 } from './types/tdx';
 import { getFavoriteGroups, saveFavoriteGroups } from './lib/db';
-import { fetchRouteLiveStatus, setStoredAccessKey } from './lib/tdxClient';
+import {
+  fetchAuthStatus,
+  fetchRouteLiveStatus,
+  setStoredAccessKey,
+} from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
 import { usePullToRefresh } from './lib/usePullToRefresh';
 import { SearchOverlay } from './components/SearchOverlay';
@@ -26,6 +30,7 @@ export default function App() {
   const [activeGroupId, setActiveGroupId] = useState<string>('fav');
   const [searchOpen, setSearchOpen] = useState(false);
   const [groupManagerOpen, setGroupManagerOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'none' | 'passcode' | 'google'>('none');
   const [authRequired, setAuthRequired] = useState(false);
   const [accessKeyInput, setAccessKeyInput] = useState('');
   const [initialGmapUrl, setInitialGmapUrl] = useState<string | null>(null);
@@ -67,6 +72,13 @@ export default function App() {
 
     const onUnauthorized = () => setAuthRequired(true);
     window.addEventListener('bus-tracker:unauthorized', onUnauthorized);
+
+    void fetchAuthStatus().then((status) => {
+      setAuthMode(status.mode);
+      if (!status.authenticated) {
+        setAuthRequired(true);
+      }
+    });
 
     void getFavoriteGroups().then((loaded) => {
       setGroups(loaded);
@@ -506,41 +518,61 @@ export default function App() {
         />
       )}
 
-      {/* 個人存取密碼鎖 (僅當 Vercel 設定 APP_ACCESS_KEY 時觸發) */}
+      {/* 存取驗證鎖 (支援 Google 白名單登入或 APP_ACCESS_KEY) */}
       {authRequired && (
-        <div className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
-          <div className="w-full max-w-xs card-embedded rounded-2xl p-5 space-y-3">
+        <div className="fixed inset-0 z-50 bg-ground/95 backdrop-blur-sm flex items-center justify-center p-5">
+          <div className="w-full max-w-xs card-embedded rounded-2xl p-6 space-y-4">
             <div className="flex items-center gap-2 text-oxblood">
               <Lock className="w-4 h-4" />
               <span className="font-mono-label text-[11px] uppercase tracking-[0.1em] font-bold">
                 PRIVATE ACCESS
               </span>
             </div>
-            <h2 className="font-serif-display text-[22px] font-medium text-ink">
-              輸入個人存取密碼
-            </h2>
-            <p className="text-[13px] text-muted">
-              此站點已開啟金鑰保護，輸入一次後將自動記住於本機瀏覽器。
-            </p>
-            <input
-              type="password"
-              value={accessKeyInput}
-              onChange={(e) => setAccessKeyInput(e.target.value)}
-              placeholder="APP_ACCESS_KEY"
-              className="w-full rounded-lg border border-hairline bg-ground px-3 py-2 text-[14px] text-ink focus:outline-none focus:border-oxblood"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setStoredAccessKey(accessKeyInput);
-                setAuthRequired(false);
-                setAccessKeyInput('');
-                void refreshActiveGroupEtas();
-              }}
-              className="w-full py-2.5 rounded-lg bg-oxblood text-white text-[13px] font-medium active:opacity-90"
-            >
-              解鎖並載入
-            </button>
+
+            {authMode === 'google' ? (
+              <>
+                <h2 className="font-serif-display text-[24px] font-medium text-ink leading-tight">
+                  登入個人帳號
+                </h2>
+                <p className="text-[13px] text-muted leading-relaxed">
+                  此公車查詢服務僅限授權的白名單 Google 帳號存取。
+                </p>
+                <a
+                  href="/api/auth/login"
+                  className="w-full py-2.5 rounded-lg bg-oxblood text-white text-[14px] font-medium flex items-center justify-center gap-2 active:opacity-90"
+                >
+                  <span>使用 Google 帳號登入</span>
+                </a>
+              </>
+            ) : (
+              <>
+                <h2 className="font-serif-display text-[22px] font-medium text-ink">
+                  輸入個人存取密碼
+                </h2>
+                <p className="text-[13px] text-muted">
+                  此站點已開啟金鑰保護，輸入一次後將自動記住於本機瀏覽器。
+                </p>
+                <input
+                  type="password"
+                  value={accessKeyInput}
+                  onChange={(e) => setAccessKeyInput(e.target.value)}
+                  placeholder="APP_ACCESS_KEY"
+                  className="w-full rounded-lg border border-hairline bg-ground px-3 py-2 text-[14px] text-ink focus:outline-none focus:border-oxblood"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoredAccessKey(accessKeyInput);
+                    setAuthRequired(false);
+                    setAccessKeyInput('');
+                    void refreshActiveGroupEtas();
+                  }}
+                  className="w-full py-2.5 rounded-lg bg-oxblood text-white text-[13px] font-medium active:opacity-90"
+                >
+                  解鎖並載入
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

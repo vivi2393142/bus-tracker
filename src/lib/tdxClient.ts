@@ -35,6 +35,22 @@ export function setStoredAccessKey(key: string): void {
   }
 }
 
+export interface AuthStatus {
+  authenticated: boolean;
+  mode: 'google' | 'passcode' | 'none';
+  email?: string | null;
+}
+
+export async function fetchAuthStatus(): Promise<AuthStatus> {
+  try {
+    const res = await fetch('/api/auth/me', { headers: getApiHeaders() });
+    if (!res.ok) return { authenticated: true, mode: 'none' };
+    return (await res.json()) as AuthStatus;
+  } catch {
+    return { authenticated: true, mode: 'none' };
+  }
+}
+
 function getApiHeaders(): HeadersInit {
   const key = getStoredAccessKey();
   return key ? { 'x-app-key': key } : {};
