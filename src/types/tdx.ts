@@ -5,7 +5,7 @@ export type TdxCityScope =
   | 'ChiayiCounty'
   | 'InterCity';
 
-export type SearchRegionFilter = 'all' | 'greaterTaipei' | 'chiayi' | 'interCity';
+export type SearchRegionFilter = 'all' | 'greaterTaipei' | 'interCity';
 
 export const CITY_LABELS: Record<TdxCityScope, string> = {
   Taipei: '臺北市',

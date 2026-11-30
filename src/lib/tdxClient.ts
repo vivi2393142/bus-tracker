@@ -154,13 +154,11 @@ export function getCitiesForFilter(filter: SearchRegionFilter): TdxCityScope[] {
   switch (filter) {
     case 'greaterTaipei':
       return ['Taipei', 'NewTaipei'];
-    case 'chiayi':
-      return ['Chiayi', 'ChiayiCounty'];
     case 'interCity':
       return ['InterCity'];
     case 'all':
     default:
-      return ['Taipei', 'NewTaipei', 'Chiayi', 'ChiayiCounty', 'InterCity'];
+      return ['Taipei', 'NewTaipei', 'InterCity', 'Chiayi', 'ChiayiCounty'];
   }
 }
 

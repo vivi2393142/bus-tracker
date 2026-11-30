@@ -16,15 +16,14 @@ interface SearchOverlayProps {
 }
 
 const REGION_OPTIONS: Array<{ id: SearchRegionFilter; label: string }> = [
-  { id: 'all', label: '全部地區' },
+  { id: 'all', label: '全部' },
   { id: 'greaterTaipei', label: '雙北' },
-  { id: 'chiayi', label: '嘉義' },
   { id: 'interCity', label: '公路客運' },
 ];
 
 export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
   const [query, setQuery] = useState('');
-  const [region, setRegion] = useState<SearchRegionFilter>('greaterTaipei');
+  const [region, setRegion] = useState<SearchRegionFilter>('all');
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [routes, setRoutes] = useState<BusRouteStatic[]>([]);
   const [history, setHistory] = useState<SearchHistoryEntry[]>([]);
@@ -37,8 +36,20 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
     setError(null);
     try {
       const cities = getCitiesForFilter(filter);
-      const results = await Promise.all(cities.map((c) => fetchCityRoutes(c, force)));
-      setRoutes(results.flat());
+      const settled = await Promise.allSettled(cities.map((c) => fetchCityRoutes(c, force)));
+      const loaded: BusRouteStatic[] = [];
+      let firstErr: string | null = null;
+      for (const res of settled) {
+        if (res.status === 'fulfilled') {
+          loaded.push(...res.value);
+        } else if (!firstErr) {
+          firstErr = res.reason instanceof Error ? res.reason.message : '部分地區路線載入失敗';
+        }
+      }
+      setRoutes(loaded);
+      if (loaded.length === 0 && firstErr) {
+        setError(firstErr);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '無法載入路線清單');
     } finally {
