@@ -60,19 +60,49 @@ function buildScopeSegment(city: TdxCityScope): string {
   return city === 'InterCity' ? 'InterCity' : `City/${city}`;
 }
 
+let tdxQueue: Promise<void> = Promise.resolve();
+let lastTdxCallMs = 0;
+const MIN_REQUEST_GAP_MS = 250;
+
+function enqueueTdxRequest<T>(fn: () => Promise<T>): Promise<T> {
+  const run = tdxQueue.then(async () => {
+    const wait = Math.max(0, MIN_REQUEST_GAP_MS - (Date.now() - lastTdxCallMs));
+    if (wait > 0) {
+      await new Promise((r) => setTimeout(r, wait));
+    }
+    lastTdxCallMs = Date.now();
+    return fn();
+  });
+  tdxQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
 async function fetchTdxJson<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const qs = new URLSearchParams({ $format: 'JSON', ...params });
-  const res = await fetch(`/api/tdx/${path}?${qs.toString()}`, {
-    headers: getApiHeaders(),
+  const url = `/api/tdx/${path}?${qs.toString()}`;
+
+  return enqueueTdxRequest(async () => {
+    let res = await fetch(url, { headers: getApiHeaders() });
+
+    // 若觸發 TDX 瞬時頻率限制 (429)，等待 1.2 秒後自動重試一次
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, 1200));
+      lastTdxCallMs = Date.now();
+      res = await fetch(url, { headers: getApiHeaders() });
+    }
+
+    if (res.status === 401) {
+      window.dispatchEvent(new Event('bus-tracker:unauthorized'));
+      throw new Error('需要輸入個人存取密碼');
+    }
+    if (!res.ok) {
+      throw new Error(`TDX API error (${res.status}) on ${path}`);
+    }
+    return (await res.json()) as T;
   });
-  if (res.status === 401) {
-    window.dispatchEvent(new Event('bus-tracker:unauthorized'));
-    throw new Error('需要輸入個人存取密碼');
-  }
-  if (!res.ok) {
-    throw new Error(`TDX API error (${res.status}) on ${path}`);
-  }
-  return (await res.json()) as T;
 }
 
 /**
