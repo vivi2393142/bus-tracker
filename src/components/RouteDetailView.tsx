@@ -33,6 +33,7 @@ interface RouteDetailViewProps {
     stop: BusStopItem
   ) => void;
   onSelectOtherRoute: (city: TdxCityScope, routeUID: string, routeName: string) => void;
+  onJumpToNearby?: (lat: number, lon: number, stopName: string) => void;
   onBack: () => void;
 }
 
@@ -42,6 +43,7 @@ export function RouteDetailView({
   groups,
   onToggleFavorite,
   onSelectOtherRoute,
+  onJumpToNearby,
   onBack,
 }: RouteDetailViewProps) {
   const [directions, setDirections] = useState<BusStopOfRoute[]>([]);
@@ -352,6 +354,7 @@ export function RouteDetailView({
             )
           }
           onSelectOtherRoute={onSelectOtherRoute}
+          onJumpToNearby={onJumpToNearby}
           onClose={() => setActiveStop(null)}
         />
       )}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bus, MapPin, Navigation, RefreshCw, Search } from 'lucide-react';
+import { Bus, MapPin, Navigation, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import type {
   BusEta,
   BusRouteStatic,
@@ -13,6 +13,8 @@ import { fetchRouteLiveStatus } from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
 import { SearchOverlay } from './components/SearchOverlay';
 import { RouteDetailView } from './components/RouteDetailView';
+import { GroupManagerModal } from './components/GroupManagerModal';
+import { NearbyView } from './components/NearbyView';
 
 type Tab = 'favorites' | 'nearby' | 'route';
 
@@ -21,6 +23,13 @@ export default function App() {
   const [groups, setGroups] = useState<FavoriteGroup[]>([]);
   const [activeGroupId, setActiveGroupId] = useState<string>('fav');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [groupManagerOpen, setGroupManagerOpen] = useState(false);
+  const [nearbyFocus, setNearbyFocus] = useState<{
+    lat: number;
+    lon: number;
+    label?: string;
+    mode?: 'bus' | 'bike';
+  } | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<{
     route: BusRouteStatic;
     direction?: number;
@@ -182,24 +191,36 @@ export default function App() {
 
           {/* Group Tabs */}
           {activeTab === 'favorites' && groups.length > 0 && (
-            <div className="flex items-center gap-5 overflow-x-auto no-scrollbar">
-              {groups.map((g) => {
-                const isSelected = g.id === activeGroup?.id;
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => setActiveGroupId(g.id)}
-                    className={`pb-2.5 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors ${
-                      isSelected
-                        ? 'border-[#8a2233] text-[#17161a]'
-                        : 'border-transparent text-[#6b6a72]'
-                    }`}
-                  >
-                    {g.name}
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-5 overflow-x-auto no-scrollbar flex-1">
+                {groups.map((g) => {
+                  const isSelected = g.id === activeGroup?.id;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setActiveGroupId(g.id)}
+                      className={`pb-2.5 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors ${
+                        isSelected
+                          ? 'border-[#8a2233] text-[#17161a]'
+                          : 'border-transparent text-[#6b6a72]'
+                      }`}
+                    >
+                      {g.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setGroupManagerOpen(true)}
+                className="pb-2.5 pl-2 text-[12px] text-[#6b6a72] hover:text-[#17161a] flex items-center gap-1 shrink-0"
+                aria-label="管理分群"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>編輯</span>
+              </button>
             </div>
           )}
         </div>
@@ -299,17 +320,21 @@ export default function App() {
         )}
 
         {activeTab === 'nearby' && (
-          <div className="card-embedded rounded-xl p-5">
-            <p className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-[#8a2233] mb-1">
-              PHASE 2 UPCOMING
-            </p>
-            <h2 className="font-serif-display text-[22px] font-medium mb-1.5">
-              附近站牌與 YouBike 2.0
-            </h2>
-            <p className="text-[14px] text-[#6b6a72]">
-              將於 Phase 2 實作 GPS 定位與即時站點地圖顯示。
-            </p>
-          </div>
+          <NearbyView
+            initialCenter={nearbyFocus}
+            onSelectRoute={(city, routeUID, routeName) =>
+              setSelectedRoute({
+                route: {
+                  RouteUID: routeUID,
+                  RouteID: routeUID,
+                  RouteName: { Zh_tw: routeName },
+                  City: city,
+                  DepartureStopNameZh: '',
+                  DestinationStopNameZh: '',
+                },
+              })
+            }
+          />
         )}
 
         {activeTab === 'route' && (
@@ -401,10 +426,30 @@ export default function App() {
               },
             })
           }
+          onJumpToNearby={(lat, lon, stopName) => {
+            setSelectedRoute(null);
+            setNearbyFocus({ lat, lon, label: stopName, mode: 'bike' });
+            setActiveTab('nearby');
+          }}
           onBack={() => {
             setSelectedRoute(null);
             void refreshActiveGroupEtas();
           }}
+        />
+      )}
+
+      {/* Group Manager Modal */}
+      {groupManagerOpen && (
+        <GroupManagerModal
+          groups={groups}
+          onSaveGroups={(next) => {
+            setGroups(next);
+            void saveFavoriteGroups(next);
+            if (!next.some((g) => g.id === activeGroupId) && next[0]) {
+              setActiveGroupId(next[0].id);
+            }
+          }}
+          onClose={() => setGroupManagerOpen(false)}
         />
       )}
     </div>

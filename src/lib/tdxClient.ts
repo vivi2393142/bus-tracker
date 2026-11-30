@@ -4,6 +4,8 @@ import type {
   BusRouteStatic,
   BusSchedule,
   BusStopOfRoute,
+  NearbyBikeStation,
+  NearbyBusStop,
   SearchRegionFilter,
   TdxCityScope,
 } from '../types/tdx';
@@ -197,4 +199,122 @@ export async function fetchStopOtherRoutes(
     $filter: `StopUID eq '${stopUID}'`,
     $select: 'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
   });
+}
+
+/**
+ * 計算兩組經緯度之間的直線距離（公尺）。
+ */
+export function haversineMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+/**
+ * 查詢附近公車站牌（TDX Advanced Spatial Filter）。
+ */
+export async function fetchNearbyBusStops(
+  lat: number,
+  lon: number,
+  radiusMeters = 500
+): Promise<NearbyBusStop[]> {
+  const raw = await fetchTdxJson<
+    Array<{
+      StopUID: string;
+      StopName: { Zh_tw: string; En?: string };
+      StopPosition: { PositionLat: number; PositionLon: number };
+      StopAddress?: string;
+      City?: TdxCityScope;
+    }>
+  >('advanced/v2/Bus/Stop/NearBy', {
+    $spatialFilter: `nearby(${lat},${lon},${radiusMeters})`,
+    $select: 'StopUID,StopName,StopPosition,StopAddress,City',
+    $top: '40',
+  });
+
+  return raw
+    .map((s) => ({
+      ...s,
+      distanceMeters: haversineMeters(
+        lat,
+        lon,
+        s.StopPosition.PositionLat,
+        s.StopPosition.PositionLon
+      ),
+    }))
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
+}
+
+/**
+ * 查詢附近 YouBike 2.0 站點與即時可借／可還車數。
+ */
+export async function fetchNearbyYouBike(
+  lat: number,
+  lon: number,
+  radiusMeters = 600
+): Promise<NearbyBikeStation[]> {
+  const [stations, availabilities] = await Promise.all([
+    fetchTdxJson<
+      Array<{
+        StationUID: string;
+        StationName: { Zh_tw: string; En?: string };
+        StationPosition: { PositionLat: number; PositionLon: number };
+        StationAddress?: { Zh_tw: string; En?: string };
+        BikesCapacity?: number;
+      }>
+    >('advanced/v2/Bike/Station/NearBy', {
+      $spatialFilter: `nearby(${lat},${lon},${radiusMeters})`,
+      $select: 'StationUID,StationName,StationPosition,StationAddress,BikesCapacity',
+      $top: '30',
+    }),
+    fetchTdxJson<
+      Array<{
+        StationUID: string;
+        ServiceStatus: number;
+        AvailableRentBikes: number;
+        AvailableReturnBikes: number;
+        AvailableRentBikesDetail?: { GeneralBikes?: number; ElectricBikes?: number };
+      }>
+    >('advanced/v2/Bike/Availability/NearBy', {
+      $spatialFilter: `nearby(${lat},${lon},${radiusMeters})`,
+      $select:
+        'StationUID,ServiceStatus,AvailableRentBikes,AvailableReturnBikes,AvailableRentBikesDetail',
+      $top: '30',
+    }),
+  ]);
+
+  const availMap = new Map(availabilities.map((a) => [a.StationUID, a]));
+
+  return stations
+    .map((st) => {
+      const av = availMap.get(st.StationUID);
+      return {
+        StationUID: st.StationUID,
+        StationName: st.StationName,
+        StationPosition: st.StationPosition,
+        StationAddress: st.StationAddress,
+        BikesCapacity: st.BikesCapacity ?? 0,
+        AvailableRentBikes: av?.AvailableRentBikes ?? 0,
+        AvailableReturnBikes: av?.AvailableReturnBikes ?? 0,
+        ElectricBikes: av?.AvailableRentBikesDetail?.ElectricBikes ?? 0,
+        ServiceStatus: av?.ServiceStatus ?? 1,
+        distanceMeters: haversineMeters(
+          lat,
+          lon,
+          st.StationPosition.PositionLat,
+          st.StationPosition.PositionLon
+        ),
+      };
+    })
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
 }

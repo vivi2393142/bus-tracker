@@ -114,3 +114,25 @@ export interface SearchHistoryEntry {
   subTitle: string;
   searchedAt: number;
 }
+
+export interface NearbyBusStop {
+  StopUID: string;
+  StopName: LocalizedName;
+  StopPosition: GeoPoint;
+  StopAddress?: string;
+  City?: TdxCityScope;
+  distanceMeters: number;
+}
+
+export interface NearbyBikeStation {
+  StationUID: string;
+  StationName: LocalizedName;
+  StationPosition: GeoPoint;
+  StationAddress?: LocalizedName;
+  BikesCapacity: number;
+  AvailableRentBikes: number;
+  AvailableReturnBikes: number;
+  ElectricBikes: number;
+  ServiceStatus: number;
+  distanceMeters: number;
+}
