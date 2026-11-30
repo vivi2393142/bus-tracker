@@ -4,6 +4,7 @@ import type {
   BusRouteStatic,
   BusSchedule,
   BusStopOfRoute,
+  MaaSRoutePlan,
   NearbyBikeStation,
   NearbyBusStop,
   SearchRegionFilter,
@@ -317,4 +318,91 @@ export async function fetchNearbyYouBike(
       };
     })
     .sort((a, b) => a.distanceMeters - b.distanceMeters);
+}
+
+/**
+ * 解析使用者貼上的座標或 Google Maps 分享文字／短網址。
+ */
+export async function resolveLocationInput(input: string): Promise<{
+  lat: number;
+  lng: number;
+  name: string;
+}> {
+  const trimmed = input.trim();
+
+  // 1. 直接輸入經緯度 "25.0797, 121.5754"
+  const coordMatch = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)$/);
+  if (coordMatch) {
+    return {
+      lat: Number(coordMatch[1]),
+      lng: Number(coordMatch[2]),
+      name: `${Number(coordMatch[1]).toFixed(4)}, ${Number(coordMatch[2]).toFixed(4)}`,
+    };
+  }
+
+  // 2. 從分享文字中抽出 Google Maps URL
+  const urlMatch = trimmed.match(/https?:\/\/[^\s]+/);
+  if (!urlMatch) {
+    throw new Error('請貼上 Google Maps 分享連結或經緯度座標（例：25.0797, 121.5754）');
+  }
+
+  const res = await fetch(`/api/resolve-gmap?url=${encodeURIComponent(urlMatch[0])}`);
+  const data = (await res.json()) as {
+    ok?: boolean;
+    lat?: number;
+    lng?: number;
+    name?: string | null;
+    error?: string;
+  };
+
+  if (!res.ok || !data.ok || typeof data.lat !== 'number' || typeof data.lng !== 'number') {
+    throw new Error(data.error ?? '無法解析此 Google Maps 連結');
+  }
+
+  return {
+    lat: data.lat,
+    lng: data.lng,
+    name: data.name ?? `${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`,
+  };
+}
+
+/**
+ * 呼叫 TDX MaaS 旅運規劃 API，依實際抵達時間排序。
+ * transit: '3' 僅公車與客運, '5' 公車+捷運+台鐵+YouBike
+ */
+export async function fetchMaaSRouting(params: {
+  originLat: number;
+  originLng: number;
+  destLat: number;
+  destLng: number;
+  busOnly?: boolean;
+}): Promise<MaaSRoutePlan[]> {
+  const { originLat, originLng, destLat, destLng, busOnly = false } = params;
+  const qs = new URLSearchParams({
+    origin: `${originLat},${originLng}`,
+    destination: `${destLat},${destLng}`,
+    gc: '0.5',
+    top: '6',
+    transit: busOnly ? '3' : '5',
+  });
+
+  const res = await fetch(`/api/tdx/maas/routing?${qs.toString()}`);
+  if (!res.ok) {
+    throw new Error(`路線規劃服務異常 (${res.status})`);
+  }
+
+  const json = (await res.json()) as {
+    result?: string;
+    data?: { routes?: MaaSRoutePlan[] };
+  };
+
+  const routes = json.data?.routes ?? [];
+  return [...routes].sort((a, b) => {
+    const endA = new Date(a.end_time).getTime();
+    const endB = new Date(b.end_time).getTime();
+    if (!Number.isNaN(endA) && !Number.isNaN(endB) && endA !== endB) {
+      return endA - endB;
+    }
+    return a.travel_time - b.travel_time;
+  });
 }

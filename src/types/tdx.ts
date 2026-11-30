@@ -136,3 +136,43 @@ export interface NearbyBikeStation {
   ServiceStatus: number;
   distanceMeters: number;
 }
+
+export interface MaaSSection {
+  type: 'pedestrian' | 'cycle' | 'transit' | string;
+  travelSummary?: {
+    duration?: number; // 秒
+    length?: number; // 公尺
+  };
+  departure?: {
+    time?: string;
+    place?: {
+      name?: string;
+      type?: string;
+      location?: { lat: number; lng: number };
+    };
+  };
+  arrival?: {
+    time?: string;
+    place?: {
+      name?: string;
+      type?: string;
+      location?: { lat: number; lng: number };
+    };
+  };
+  transport?: {
+    mode?: string;
+    name?: string;
+    shortName?: string;
+    longName?: string;
+    headsign?: string;
+    fare?: number;
+  };
+}
+
+export interface MaaSRoutePlan {
+  travel_time: number; // 秒
+  start_time: string;
+  end_time: string;
+  transfers: number;
+  sections: MaaSSection[];
+}

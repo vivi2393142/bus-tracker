@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { getTdxToken } from './api/_lib/tdxAuth';
+import { resolveGoogleMapsUrl } from './api/_lib/gmapResolver';
 
 /**
  * 開發環境專用 API 代理中介層，讓 `npm run dev` 可直接呼叫 `/api/*` 而不需額外啟動 vercel dev。
@@ -33,6 +34,13 @@ function localApiDevPlugin(): Plugin {
               Math.floor((token.expiresAtMs - Date.now()) / 1000)
             );
             return sendJson(200, { ok: true, expiresInSeconds });
+          }
+
+          if (pathname === '/api/resolve-gmap') {
+            const rawUrl = urlObj.searchParams.get('url') ?? '';
+            if (!rawUrl) return sendJson(400, { ok: false, error: 'Missing url parameter' });
+            const location = await resolveGoogleMapsUrl(rawUrl);
+            return sendJson(200, { ok: true, ...location });
           }
 
           if (pathname.startsWith('/api/tdx/')) {

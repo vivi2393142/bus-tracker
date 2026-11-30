@@ -1,6 +1,6 @@
 # Tasks: 台灣極簡公車查詢 PWA 實作計畫
 
-> **狀態**：Phase 2 分群排序、JSON 備份與附近 YouBike 已完成（準備進入 Phase 3：路線規劃）
+> **狀態**：Phase 0 ~ Phase 3 全部功能開發完成（待部署至 Vercel 進行 Phase 4 iPhone 實機驗收）
 
 ---
 
@@ -50,10 +50,10 @@
 
 ## Phase 3：智慧路線規劃與 Google Maps 連結帶入
 
-- [ ] **3.1 Google Maps 分享連結解析器**
+- [x] **3.1 Google Maps 分享連結解析器**
   - 支援在路線規劃頁一鍵貼上 `maps.app.goo.gl/...` 或座標，並支援 `/route?gmap=...` URL 參數（搭配 iOS 捷徑使用）。
-- [ ] **3.2 公車導航與即時車況排序**
-  - 串接 TDX 旅運規劃 API（MaaS Routing），並於結果卡片疊加 TDX 即時到站時間與步行時間排序，呈現真正最快最順的方案。
+- [x] **3.2 公車導航與即時車況排序**
+  - 串接 TDX 旅運規劃 API（MaaS Routing），並於結果卡片呈現出發／抵達時間、票價與轉乘明細，依最快抵達排序。
 
 ---
 

@@ -15,6 +15,7 @@ import { SearchOverlay } from './components/SearchOverlay';
 import { RouteDetailView } from './components/RouteDetailView';
 import { GroupManagerModal } from './components/GroupManagerModal';
 import { NearbyView } from './components/NearbyView';
+import { RoutePlannerView } from './components/RoutePlannerView';
 
 type Tab = 'favorites' | 'nearby' | 'route';
 
@@ -24,6 +25,7 @@ export default function App() {
   const [activeGroupId, setActiveGroupId] = useState<string>('fav');
   const [searchOpen, setSearchOpen] = useState(false);
   const [groupManagerOpen, setGroupManagerOpen] = useState(false);
+  const [initialGmapUrl, setInitialGmapUrl] = useState<string | null>(null);
   const [nearbyFocus, setNearbyFocus] = useState<{
     lat: number;
     lon: number;
@@ -39,11 +41,18 @@ export default function App() {
   const [refreshingGroup, setRefreshingGroup] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
-  // 載入 IndexedDB 中的自訂分群，並支援 /?group=<id> URL 參數直達特定分群
+  // 載入 IndexedDB 中的自訂分群，並支援 /?group=<id> 與 /route?gmap=<url> URL 參數
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const gmapParam = params.get('gmap');
+    if (gmapParam || window.location.pathname === '/route') {
+      if (gmapParam) setInitialGmapUrl(gmapParam);
+      setActiveTab('route');
+    }
+
     void getFavoriteGroups().then((loaded) => {
       setGroups(loaded);
-      const urlGroup = new URLSearchParams(window.location.search).get('group');
+      const urlGroup = params.get('group');
       if (urlGroup && loaded.some((g) => g.id === urlGroup)) {
         setActiveGroupId(urlGroup);
       } else if (loaded.length > 0) {
@@ -338,17 +347,7 @@ export default function App() {
         )}
 
         {activeTab === 'route' && (
-          <div className="card-embedded rounded-xl p-5">
-            <p className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-[#8a2233] mb-1">
-              PHASE 3 UPCOMING
-            </p>
-            <h2 className="font-serif-display text-[22px] font-medium mb-1.5">
-              智慧路線規劃
-            </h2>
-            <p className="text-[14px] text-[#6b6a72]">
-              將於 Phase 3 串接 TDX 旅運規劃與 Google Maps 分享連結座標匯入。
-            </p>
-          </div>
+          <RoutePlannerView initialGmapUrl={initialGmapUrl} />
         )}
       </main>
 
