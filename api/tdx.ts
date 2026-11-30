@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getTdxToken } from './_lib/tdxAuth.js';
+import { verifyAppAccess } from './_lib/authGuard.js';
 
 const TDX_API_BASE = 'https://tdx.transportdata.tw/api';
 const ALLOWED_PREFIXES = ['basic/', 'advanced/', 'maas/'];
@@ -12,6 +13,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (!verifyAppAccess(req, res)) return;
 
   const rawPath = req.query.path;
   const tdxPath = (Array.isArray(rawPath) ? rawPath.join('/') : rawPath ?? '').replace(

@@ -21,6 +21,24 @@ import {
 } from './db';
 
 const STATIC_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 天更新一次靜態路線
+export const ACCESS_KEY_STORAGE = 'bus_tracker_access_key';
+
+export function getStoredAccessKey(): string {
+  return localStorage.getItem(ACCESS_KEY_STORAGE) ?? '';
+}
+
+export function setStoredAccessKey(key: string): void {
+  if (key.trim()) {
+    localStorage.setItem(ACCESS_KEY_STORAGE, key.trim());
+  } else {
+    localStorage.removeItem(ACCESS_KEY_STORAGE);
+  }
+}
+
+function getApiHeaders(): HeadersInit {
+  const key = getStoredAccessKey();
+  return key ? { 'x-app-key': key } : {};
+}
 
 function buildScopeSegment(city: TdxCityScope): string {
   return city === 'InterCity' ? 'InterCity' : `City/${city}`;
@@ -28,7 +46,13 @@ function buildScopeSegment(city: TdxCityScope): string {
 
 async function fetchTdxJson<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const qs = new URLSearchParams({ $format: 'JSON', ...params });
-  const res = await fetch(`/api/tdx/${path}?${qs.toString()}`);
+  const res = await fetch(`/api/tdx/${path}?${qs.toString()}`, {
+    headers: getApiHeaders(),
+  });
+  if (res.status === 401) {
+    window.dispatchEvent(new Event('bus-tracker:unauthorized'));
+    throw new Error('需要輸入個人存取密碼');
+  }
   if (!res.ok) {
     throw new Error(`TDX API error (${res.status}) on ${path}`);
   }
@@ -383,7 +407,13 @@ export async function resolveLocationInput(input: string): Promise<{
     throw new Error('請貼上 Google Maps 分享連結或經緯度座標（例：25.0797, 121.5754）');
   }
 
-  const res = await fetch(`/api/resolve-gmap?url=${encodeURIComponent(urlMatch[0])}`);
+  const res = await fetch(`/api/resolve-gmap?url=${encodeURIComponent(urlMatch[0])}`, {
+    headers: getApiHeaders(),
+  });
+  if (res.status === 401) {
+    window.dispatchEvent(new Event('bus-tracker:unauthorized'));
+    throw new Error('需要輸入個人存取密碼');
+  }
   const data = (await res.json()) as {
     ok?: boolean;
     lat?: number;
@@ -433,7 +463,13 @@ export async function fetchMaaSRouting(params: {
     transit: busOnly ? '3' : '5',
   });
 
-  const res = await fetch(`/api/tdx/maas/routing?${qs.toString()}`);
+  const res = await fetch(`/api/tdx/maas/routing?${qs.toString()}`, {
+    headers: getApiHeaders(),
+  });
+  if (res.status === 401) {
+    window.dispatchEvent(new Event('bus-tracker:unauthorized'));
+    throw new Error('需要輸入個人存取密碼');
+  }
   if (!res.ok) {
     throw new Error(`路線規劃服務異常 (${res.status})`);
   }

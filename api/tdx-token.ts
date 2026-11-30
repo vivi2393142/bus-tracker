@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getTdxToken } from './_lib/tdxAuth.js';
+import { verifyAppAccess } from './_lib/authGuard.js';
 
 /**
  * GET /api/tdx-token
@@ -9,6 +10,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (!verifyAppAccess(req, res)) return;
 
   try {
     const token = await getTdxToken();

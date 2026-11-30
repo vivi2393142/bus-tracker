@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bus, MapPin, Navigation, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { Bus, Lock, MapPin, Navigation, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import type {
   BusEta,
   BusRouteStatic,
@@ -9,7 +9,7 @@ import type {
   TdxCityScope,
 } from './types/tdx';
 import { getFavoriteGroups, saveFavoriteGroups } from './lib/db';
-import { fetchRouteLiveStatus } from './lib/tdxClient';
+import { fetchRouteLiveStatus, setStoredAccessKey } from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
 import { usePullToRefresh } from './lib/usePullToRefresh';
 import { SearchOverlay } from './components/SearchOverlay';
@@ -26,6 +26,8 @@ export default function App() {
   const [activeGroupId, setActiveGroupId] = useState<string>('fav');
   const [searchOpen, setSearchOpen] = useState(false);
   const [groupManagerOpen, setGroupManagerOpen] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [accessKeyInput, setAccessKeyInput] = useState('');
   const [initialGmapUrl, setInitialGmapUrl] = useState<string | null>(null);
   const [nearbyFocus, setNearbyFocus] = useState<{
     lat: number;
@@ -42,14 +44,29 @@ export default function App() {
   const [refreshingGroup, setRefreshingGroup] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
-  // 載入 IndexedDB 中的自訂分群，並支援 /?group=<id> 與 /route?gmap=<url> URL 參數
+  // 載入 IndexedDB 中的自訂分群，並支援 ?group=<id>、?gmap=<url> 與 ?key=<secret>
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const keyParam = params.get('key');
+    if (keyParam) {
+      setStoredAccessKey(keyParam);
+      params.delete('key');
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`
+      );
+    }
+
     const gmapParam = params.get('gmap');
     if (gmapParam || window.location.pathname === '/route') {
       if (gmapParam) setInitialGmapUrl(gmapParam);
       setActiveTab('route');
     }
+
+    const onUnauthorized = () => setAuthRequired(true);
+    window.addEventListener('bus-tracker:unauthorized', onUnauthorized);
 
     void getFavoriteGroups().then((loaded) => {
       setGroups(loaded);
@@ -60,6 +77,8 @@ export default function App() {
         setActiveGroupId(loaded[0].id);
       }
     });
+
+    return () => window.removeEventListener('bus-tracker:unauthorized', onUnauthorized);
   }, []);
 
   const activeGroup = useMemo(
@@ -485,6 +504,45 @@ export default function App() {
           }}
           onClose={() => setGroupManagerOpen(false)}
         />
+      )}
+
+      {/* 個人存取密碼鎖 (僅當 Vercel 設定 APP_ACCESS_KEY 時觸發) */}
+      {authRequired && (
+        <div className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+          <div className="w-full max-w-xs card-embedded rounded-2xl p-5 space-y-3">
+            <div className="flex items-center gap-2 text-oxblood">
+              <Lock className="w-4 h-4" />
+              <span className="font-mono-label text-[11px] uppercase tracking-[0.1em] font-bold">
+                PRIVATE ACCESS
+              </span>
+            </div>
+            <h2 className="font-serif-display text-[22px] font-medium text-ink">
+              輸入個人存取密碼
+            </h2>
+            <p className="text-[13px] text-muted">
+              此站點已開啟金鑰保護，輸入一次後將自動記住於本機瀏覽器。
+            </p>
+            <input
+              type="password"
+              value={accessKeyInput}
+              onChange={(e) => setAccessKeyInput(e.target.value)}
+              placeholder="APP_ACCESS_KEY"
+              className="w-full rounded-lg border border-hairline bg-ground px-3 py-2 text-[14px] text-ink focus:outline-none focus:border-oxblood"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setStoredAccessKey(accessKeyInput);
+                setAuthRequired(false);
+                setAccessKeyInput('');
+                void refreshActiveGroupEtas();
+              }}
+              className="w-full py-2.5 rounded-lg bg-oxblood text-white text-[13px] font-medium active:opacity-90"
+            >
+              解鎖並載入
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
