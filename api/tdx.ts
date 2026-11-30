@@ -5,6 +5,15 @@ import { verifyAppAccess } from './_lib/authGuard.js';
 const TDX_API_BASE = 'https://tdx.transportdata.tw/api';
 const ALLOWED_PREFIXES = ['basic/', 'advanced/', 'maas/'];
 
+interface CachedResponse {
+  status: number;
+  contentType: string;
+  body: string;
+  expiresAtMs: number;
+}
+
+const responseCache = new Map<string, CachedResponse>();
+
 /**
  * GET /api/tdx?path=<tdx-path>&...
  * (搭配 vercel.json rewrite 將 /api/tdx/:path* 轉發至此處)
@@ -38,22 +47,59 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const queryString = queryParams.toString();
   const targetUrl = `${TDX_API_BASE}/${tdxPath}${queryString ? `?${queryString}` : ''}`;
 
+  const isRealtime =
+    tdxPath.includes('EstimatedTimeOfArrival') ||
+    tdxPath.includes('RealTime') ||
+    tdxPath.includes('Availability');
+  const ttlMs = isRealtime ? 10_000 : 3_600_000;
+
+  // 1. 檢查伺服端記憶體快取，避免短時間重複打 TDX 觸發 429
+  const cached = responseCache.get(targetUrl);
+  if (cached && Date.now() < cached.expiresAtMs) {
+    res.setHeader(
+      'Cache-Control',
+      isRealtime
+        ? 's-maxage=10, stale-while-revalidate=5'
+        : 's-maxage=3600, stale-while-revalidate=600'
+    );
+    res.setHeader('Content-Type', cached.contentType);
+    return res.status(cached.status).send(cached.body);
+  }
+
   try {
     const { accessToken } = await getTdxToken();
-    const upstream = await fetch(targetUrl, {
+    let upstream = await fetch(targetUrl, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: 'application/json',
       },
     });
 
+    if (upstream.status === 429) {
+      await new Promise((r) => setTimeout(r, 1200));
+      upstream = await fetch(targetUrl, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: 'application/json',
+        },
+      });
+    }
+
     const contentType = upstream.headers.get('content-type') ?? 'application/json';
     const bodyText = await upstream.text();
 
-    const isRealtime =
-      tdxPath.includes('EstimatedTimeOfArrival') ||
-      tdxPath.includes('RealTime') ||
-      tdxPath.includes('Availability');
+    if (upstream.ok) {
+      if (responseCache.size > 200) {
+        responseCache.clear();
+      }
+      responseCache.set(targetUrl, {
+        status: upstream.status,
+        contentType,
+        body: bodyText,
+        expiresAtMs: Date.now() + ttlMs,
+      });
+    }
+
     res.setHeader(
       'Cache-Control',
       isRealtime

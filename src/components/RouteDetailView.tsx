@@ -87,6 +87,7 @@ export function RouteDetailView({
 
   const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
   const [showJumpNearest, setShowJumpNearest] = useState(false);
+  const [slideDir, setSlideDir] = useState<'left' | 'right' | null>(null);
 
   const scrollContainerRef = useRef<HTMLElement>(null);
   const nearestRowRef = useRef<HTMLButtonElement | null>(null);
@@ -106,18 +107,22 @@ export function RouteDetailView({
     setLoading(true);
     setError(null);
     try {
-      const [meta, stopDirs, scheds, live] = await Promise.all([
+      const [meta, stopDirs, live] = await Promise.all([
         ensureRouteMeta(route),
         fetchRouteStops(route.City, route.RouteUID, route.RouteName.Zh_tw),
-        fetchRouteSchedule(route.City, route.RouteUID, route.RouteName.Zh_tw),
         fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw),
       ]);
 
       setRouteMeta(meta);
       setDirections(stopDirs);
-      setSchedules(scheds);
       setEtas(live.etas);
       setNearStops(live.nearStops);
+
+      if (meta.isCircular) {
+        void fetchRouteSchedule(route.City, route.RouteUID, route.RouteName.Zh_tw).then(
+          setSchedules
+        );
+      }
 
       if (stopDirs.length > 0 && !stopDirs.some((d) => d.Direction === selectedDir)) {
         setSelectedDir(stopDirs[0].Direction);
@@ -190,6 +195,7 @@ export function RouteDetailView({
     );
     if (curIdx === -1) return;
     const nextIdx = (curIdx + delta + directions.length) % directions.length;
+    setSlideDir(delta > 0 ? 'right' : 'left');
     didAutoScrollRef.current = false;
     setSelectedDir(directions[nextIdx].Direction);
   };
@@ -352,7 +358,16 @@ export function RouteDetailView({
               </button>
               <button
                 type="button"
-                onClick={() => setScheduleOpen(true)}
+                onClick={() => {
+                  setScheduleOpen(true);
+                  if (schedules.length === 0) {
+                    void fetchRouteSchedule(
+                      route.City,
+                      route.RouteUID,
+                      route.RouteName.Zh_tw
+                    ).then(setSchedules);
+                  }
+                }}
                 className="p-1.5 rounded-lg text-ink active:bg-neutral-pill"
                 aria-label="時刻表"
                 title="時刻詳細資訊"
@@ -468,7 +483,16 @@ export function RouteDetailView({
               查無此路線站序資料
             </p>
           ) : (
-            <div className="card-embedded rounded-xl overflow-hidden">
+            <div
+              key={currentDirectionObj?.Direction ?? selectedDir}
+              className={`card-embedded rounded-xl overflow-hidden ${
+                slideDir === 'right'
+                  ? 'animate-slide-from-right'
+                  : slideDir === 'left'
+                    ? 'animate-slide-from-left'
+                    : ''
+              }`}
+            >
               {stops.map((stop, idx) => {
                 const eta = etaByStopUid.get(stop.StopUID);
                 const nearBuses = nearBusesByStopUid.get(stop.StopUID) ?? [];

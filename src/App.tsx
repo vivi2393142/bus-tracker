@@ -51,6 +51,7 @@ export default function App() {
   const [refreshingGroup, setRefreshingGroup] = useState(false);
   const [refreshCycleKey, setRefreshCycleKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<string>('');
+  const [groupSlideDir, setGroupSlideDir] = useState<'left' | 'right' | null>(null);
 
   // 載入 IndexedDB 中的自訂分群，並支援 ?group=<id>、?gmap=<url> 與 ?key=<secret>
   useEffect(() => {
@@ -199,6 +200,7 @@ export default function App() {
     const curIdx = groups.findIndex((g) => g.id === activeGroup?.id);
     if (curIdx === -1) return;
     const nextIdx = (curIdx + delta + groups.length) % groups.length;
+    setGroupSlideDir(delta > 0 ? 'right' : 'left');
     setActiveGroupId(groups[nextIdx].id);
   };
 
@@ -359,7 +361,16 @@ export default function App() {
           </div>
         )}
         {activeTab === 'favorites' && (
-          <>
+          <div
+            key={activeGroup?.id ?? 'empty'}
+            className={
+              groupSlideDir === 'right'
+                ? 'animate-slide-from-right'
+                : groupSlideDir === 'left'
+                  ? 'animate-slide-from-left'
+                  : ''
+            }
+          >
             {!activeGroup || activeGroup.items.length === 0 ? (
               <div className="card-embedded rounded-xl p-6 text-center">
                 <p className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-oxblood mb-1.5">
@@ -440,7 +451,7 @@ export default function App() {
                 })}
               </div>
             )}
-          </>
+          </div>
         )}
 
         {activeTab === 'nearby' && (

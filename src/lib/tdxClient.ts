@@ -62,7 +62,7 @@ function buildScopeSegment(city: TdxCityScope): string {
 
 let tdxQueue: Promise<void> = Promise.resolve();
 let lastTdxCallMs = 0;
-const MIN_REQUEST_GAP_MS = 250;
+const MIN_REQUEST_GAP_MS = 500;
 
 function enqueueTdxRequest<T>(fn: () => Promise<T>): Promise<T> {
   const run = tdxQueue.then(async () => {
@@ -87,9 +87,9 @@ async function fetchTdxJson<T>(path: string, params: Record<string, string> = {}
   return enqueueTdxRequest(async () => {
     let res = await fetch(url, { headers: getApiHeaders() });
 
-    // 若觸發 TDX 瞬時頻率限制 (429)，等待 1.2 秒後自動重試一次
+    // 若觸發 TDX 瞬時頻率限制 (429)，等待 1.8 秒後自動重試一次
     if (res.status === 429) {
-      await new Promise((r) => setTimeout(r, 1200));
+      await new Promise((r) => setTimeout(r, 1800));
       lastTdxCallMs = Date.now();
       res = await fetch(url, { headers: getApiHeaders() });
     }
