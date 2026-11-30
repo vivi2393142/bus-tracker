@@ -14,6 +14,7 @@ import {
   fetchStopOtherRoutes,
 } from '../lib/tdxClient';
 import { formatBusEta } from '../lib/etaFormatter';
+import { createAdaptiveTileLayer } from '../lib/mapTiles';
 
 interface NearbyViewProps {
   initialCenter?: { lat: number; lon: number; label?: string; mode?: 'bus' | 'bike' } | null;
@@ -99,18 +100,14 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
       center: [center.lat, center.lon],
       zoom: 16,
       zoomControl: false,
+      attributionControl: false,
     });
 
-    L.tileLayer(
-      'https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}',
-      {
-        attribution: '© 國土測繪中心',
-        maxZoom: 19,
-      }
-    ).addTo(map);
+    createAdaptiveTileLayer().addTo(map);
 
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    setTimeout(() => map.invalidateSize(), 120);
 
     return () => {
       map.remove();
@@ -129,15 +126,24 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
     map.setView([center.lat, center.lon], 16, { animate: true });
     layer.clearLayers();
 
-    // 中心點（使用者或指定站牌）
+    // 使用者目前位置（亮藍色光環＋藍點，與站牌/YouBike明顯區隔）
+    L.circleMarker([center.lat, center.lon], {
+      radius: 18,
+      color: '#3b82f6',
+      weight: 1,
+      opacity: 0.4,
+      fillColor: '#3b82f6',
+      fillOpacity: 0.16,
+    }).addTo(layer);
+
     L.circleMarker([center.lat, center.lon], {
       radius: 7,
       color: '#ffffff',
       weight: 2.5,
-      fillColor: '#8a2233',
+      fillColor: '#3b82f6',
       fillOpacity: 1,
     })
-      .bindPopup(center.label ?? '目前位置')
+      .bindPopup(center.label ?? '你的位置')
       .addTo(layer);
 
     if (mode === 'bus') {

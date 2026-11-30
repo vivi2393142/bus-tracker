@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
+  GripVertical,
   Pencil,
   Plus,
   Trash2,
@@ -19,12 +20,13 @@ interface GroupManagerModalProps {
   onClose: () => void;
 }
 
-function moveItem<T>(arr: T[], index: number, delta: -1 | 1): T[] {
-  const target = index + delta;
-  if (target < 0 || target >= arr.length) return arr;
+function reorderList<T>(arr: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) {
+    return arr;
+  }
   const copy = [...arr];
-  const [removed] = copy.splice(index, 1);
-  copy.splice(target, 0, removed);
+  const [moved] = copy.splice(from, 1);
+  copy.splice(to, 0, moved);
   return copy;
 }
 
@@ -36,12 +38,33 @@ export function GroupManagerModal({
   const [newGroupName, setNewGroupName] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
-  const [expandedGroupId, setExpandedGroupId] = useState<string | null>(
-    groups[0]?.id ?? null
-  );
+
+  // 預設展開所有已有站牌的分群，方便直接拖曳排序站牌
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const g of groups) {
+      if (g.items.length > 0) initial[g.id] = true;
+    }
+    return initial;
+  });
+
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Touch / Pointer Drag-to-Reorder 狀態
+  const [draggingGroupIdx, setDraggingGroupIdx] = useState<number | null>(null);
+  const [draggingItem, setDraggingItem] = useState<{
+    groupId: string;
+    index: number;
+  } | null>(null);
+
+  const groupRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const itemRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleAddGroup = () => {
     const trimmed = newGroupName.trim();
@@ -50,7 +73,7 @@ export function GroupManagerModal({
     const next = [...groups, { id, name: trimmed, items: [] }];
     onSaveGroups(next);
     setNewGroupName('');
-    setExpandedGroupId(id);
+    setExpandedIds((prev) => ({ ...prev, [id]: true }));
   };
 
   const handleCommitRename = (groupId: string) => {
@@ -65,11 +88,7 @@ export function GroupManagerModal({
 
   const handleDeleteGroup = (groupId: string) => {
     if (groups.length <= 1) return;
-    const next = groups.filter((g) => g.id !== groupId);
-    onSaveGroups(next);
-    if (expandedGroupId === groupId) {
-      setExpandedGroupId(next[0]?.id ?? null);
-    }
+    onSaveGroups(groups.filter((g) => g.id !== groupId));
   };
 
   const handleCopyQuickUrl = async (groupId: string) => {
@@ -113,6 +132,43 @@ export function GroupManagerModal({
     }
   };
 
+  // 拖曳分群順序
+  const handleGroupPointerMove = (e: React.PointerEvent) => {
+    if (draggingGroupIdx === null) return;
+    const y = e.clientY;
+    for (let i = 0; i < groups.length; i++) {
+      if (i === draggingGroupIdx) continue;
+      const el = groupRowRefs.current[groups[i].id];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (y >= rect.top && y <= rect.bottom) {
+        onSaveGroups(reorderList(groups, draggingGroupIdx, i));
+        setDraggingGroupIdx(i);
+        break;
+      }
+    }
+  };
+
+  // 拖曳分群內站牌順序
+  const handleItemPointerMove = (e: React.PointerEvent, group: FavoriteGroup) => {
+    if (!draggingItem || draggingItem.groupId !== group.id) return;
+    const y = e.clientY;
+    for (let i = 0; i < group.items.length; i++) {
+      if (i === draggingItem.index) continue;
+      const el = itemRowRefs.current[`${group.id}:${group.items[i].id}`];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (y >= rect.top && y <= rect.bottom) {
+        const nextItems = reorderList(group.items, draggingItem.index, i);
+        onSaveGroups(
+          groups.map((g) => (g.id === group.id ? { ...g, items: nextItems } : g))
+        );
+        setDraggingItem({ groupId: group.id, index: i });
+        break;
+      }
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-ground flex flex-col">
       {/* Header */}
@@ -120,7 +176,7 @@ export function GroupManagerModal({
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div>
             <span className="font-mono-label text-[10px] uppercase tracking-[0.12em] text-oxblood">
-              GROUP &amp; BACKUP
+              DRAG TO REORDER
             </span>
             <h2 className="font-serif-display text-[26px] font-medium text-ink">
               管理分群與排序
@@ -160,15 +216,44 @@ export function GroupManagerModal({
             </button>
           </div>
 
-          {/* 分群列表（全部可調順序與改名） */}
+          <p className="text-[12px] text-muted">
+            按住左側 <span className="font-mono-label">⋮⋮</span> 即可直接上下拖曳調整分群或站牌順序。
+          </p>
+
+          {/* 分群列表 */}
           <div className="space-y-2.5">
             {groups.map((group, gIdx) => {
-              const isExpanded = expandedGroupId === group.id;
+              const isExpanded = Boolean(expandedIds[group.id]);
               const isEditing = editingGroupId === group.id;
+              const isDraggingThis = draggingGroupIdx === gIdx;
 
               return (
-                <div key={group.id} className="card-embedded rounded-xl overflow-hidden">
-                  <div className="px-4 py-3 flex items-center justify-between gap-2">
+                <div
+                  key={group.id}
+                  ref={(el) => {
+                    groupRowRefs.current[group.id] = el;
+                  }}
+                  className={`card-embedded rounded-xl overflow-hidden transition-shadow ${
+                    isDraggingThis ? 'ring-2 ring-oxblood opacity-90' : ''
+                  }`}
+                >
+                  <div className="px-3 py-3 flex items-center justify-between gap-2">
+                    {/* 拖曳手把 */}
+                    <div
+                      style={{ touchAction: 'none' }}
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setDraggingGroupIdx(gIdx);
+                      }}
+                      onPointerMove={handleGroupPointerMove}
+                      onPointerUp={() => setDraggingGroupIdx(null)}
+                      onPointerCancel={() => setDraggingGroupIdx(null)}
+                      className="p-1.5 -ml-1 text-muted cursor-grab active:cursor-grabbing active:text-oxblood shrink-0"
+                      aria-label="拖曳調整分群順序"
+                    >
+                      <GripVertical className="w-4 h-4" />
+                    </div>
+
                     {isEditing ? (
                       <div className="flex-1 flex items-center gap-2">
                         <input
@@ -177,7 +262,7 @@ export function GroupManagerModal({
                           onChange={(e) => setEditingName(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && handleCommitRename(group.id)}
                           autoFocus
-                          className="flex-1 border border-oxblood rounded-md px-2.5 py-1 text-[14px] focus:outline-none"
+                          className="flex-1 border border-oxblood rounded-md px-2.5 py-1 text-[14px] bg-ground text-ink focus:outline-none"
                         />
                         <button
                           type="button"
@@ -190,21 +275,24 @@ export function GroupManagerModal({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setExpandedGroupId(isExpanded ? null : group.id)}
-                        className="flex-1 text-left min-w-0"
+                        onClick={() => toggleExpand(group.id)}
+                        className="flex-1 text-left min-w-0 flex items-center gap-1.5"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="text-[15px] font-medium text-ink truncate">
-                            {group.name}
-                          </span>
-                          <span className="font-mono-label text-[11px] text-muted">
-                            {group.items.length} 站
-                          </span>
-                        </div>
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-muted shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-muted shrink-0" />
+                        )}
+                        <span className="text-[15px] font-medium text-ink truncate">
+                          {group.name}
+                        </span>
+                        <span className="font-mono-label text-[11px] text-muted shrink-0">
+                          ({group.items.length})
+                        </span>
                       </button>
                     )}
 
-                    {/* 操作按鈕群 */}
+                    {/* 操作按鈕 */}
                     {!isEditing && (
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -230,24 +318,6 @@ export function GroupManagerModal({
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          disabled={gIdx === 0}
-                          onClick={() => onSaveGroups(moveItem(groups, gIdx, -1))}
-                          className="p-1.5 rounded-md text-muted disabled:opacity-25 active:bg-ground"
-                          title="上移分群"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={gIdx === groups.length - 1}
-                          onClick={() => onSaveGroups(moveItem(groups, gIdx, 1))}
-                          className="p-1.5 rounded-md text-muted disabled:opacity-25 active:bg-ground"
-                          title="下移分群"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
                         {groups.length > 1 && (
                           <button
                             type="button"
@@ -262,7 +332,7 @@ export function GroupManagerModal({
                     )}
                   </div>
 
-                  {/* 展開分群內站牌排序 */}
+                  {/* 展開分群內站牌（同樣支援拖曳調整順序） */}
                   {isExpanded && (
                     <div className="border-t border-hairline bg-ground/50 divide-y divide-hairline">
                       {group.items.length === 0 ? (
@@ -270,54 +340,48 @@ export function GroupManagerModal({
                           此分群尚無站牌。
                         </p>
                       ) : (
-                        group.items.map((item, iIdx) => (
-                          <div
-                            key={item.id}
-                            className="px-4 py-2.5 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <span className="font-mono-label text-[13px] font-bold text-ink mr-2">
-                                {item.routeName}
-                              </span>
-                              <span className="text-[13px] text-ink">{item.stopName}</span>
-                              <span className="text-[11px] text-muted ml-1.5">
-                                ({item.directionLabel})
-                              </span>
-                            </div>
+                        group.items.map((item, iIdx) => {
+                          const isDraggingThisItem =
+                            draggingItem?.groupId === group.id && draggingItem.index === iIdx;
+                          return (
+                            <div
+                              key={item.id}
+                              ref={(el) => {
+                                itemRowRefs.current[`${group.id}:${item.id}`] = el;
+                              }}
+                              className={`px-3 py-2.5 flex items-center justify-between gap-2 ${
+                                isDraggingThisItem ? 'bg-oxblood/10' : ''
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div
+                                  style={{ touchAction: 'none' }}
+                                  onPointerDown={(e) => {
+                                    e.currentTarget.setPointerCapture(e.pointerId);
+                                    setDraggingItem({ groupId: group.id, index: iIdx });
+                                  }}
+                                  onPointerMove={(e) => handleItemPointerMove(e, group)}
+                                  onPointerUp={() => setDraggingItem(null)}
+                                  onPointerCancel={() => setDraggingItem(null)}
+                                  className="p-1 text-muted cursor-grab active:cursor-grabbing active:text-oxblood shrink-0"
+                                  aria-label="拖曳調整站牌順序"
+                                >
+                                  <GripVertical className="w-3.5 h-3.5" />
+                                </div>
 
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                disabled={iIdx === 0}
-                                onClick={() =>
-                                  onSaveGroups(
-                                    groups.map((g) =>
-                                      g.id === group.id
-                                        ? { ...g, items: moveItem(g.items, iIdx, -1) }
-                                        : g
-                                    )
-                                  )
-                                }
-                                className="p-1 text-muted disabled:opacity-25"
-                              >
-                                <ArrowUp className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={iIdx === group.items.length - 1}
-                                onClick={() =>
-                                  onSaveGroups(
-                                    groups.map((g) =>
-                                      g.id === group.id
-                                        ? { ...g, items: moveItem(g.items, iIdx, 1) }
-                                        : g
-                                    )
-                                  )
-                                }
-                                className="p-1 text-muted disabled:opacity-25"
-                              >
-                                <ArrowDown className="w-3.5 h-3.5" />
-                              </button>
+                                <div className="min-w-0">
+                                  <span className="font-mono-label text-[13px] font-bold text-ink mr-2">
+                                    {item.routeName}
+                                  </span>
+                                  <span className="text-[13px] text-ink">
+                                    {item.stopName}
+                                  </span>
+                                  <span className="text-[11px] text-muted ml-1.5">
+                                    ({item.directionLabel})
+                                  </span>
+                                </div>
+                              </div>
+
                               <button
                                 type="button"
                                 onClick={() =>
@@ -332,13 +396,14 @@ export function GroupManagerModal({
                                     )
                                   )
                                 }
-                                className="p-1 text-oxblood"
+                                className="p-1.5 text-oxblood shrink-0"
+                                aria-label="移除站牌"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   )}

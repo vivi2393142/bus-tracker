@@ -245,19 +245,26 @@ export async function fetchRouteSchedule(
   routeName: string
 ): Promise<BusSchedule[]> {
   const cached = await getCachedSchedules(city, routeUID);
-  if (cached && Date.now() - cached.updatedAt < STATIC_TTL_MS) {
+  if (cached && cached.schedules.length > 0 && Date.now() - cached.updatedAt < STATIC_TTL_MS) {
     return cached.schedules;
   }
 
   const scope = buildScopeSegment(city);
   try {
-    const schedules = await fetchTdxJson<BusSchedule[]>(
+    let schedules = await fetchTdxJson<BusSchedule[]>(
       `basic/v2/Bus/Schedule/${scope}/${encodeURIComponent(routeName)}`,
       {
         $filter: `RouteUID eq '${routeUID}'`,
       }
     );
-    await saveSchedules(city, routeUID, schedules);
+    if (schedules.length === 0) {
+      schedules = await fetchTdxJson<BusSchedule[]>(
+        `basic/v2/Bus/Schedule/${scope}/${encodeURIComponent(routeName)}`
+      );
+    }
+    if (schedules.length > 0) {
+      await saveSchedules(city, routeUID, schedules);
+    }
     return schedules;
   } catch {
     return [];

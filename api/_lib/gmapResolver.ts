@@ -29,10 +29,89 @@ function decodePlaceSegment(segment?: string): string | null {
   }
 }
 
+function decodeGoogleGeocodeChunk(b64: string): { lat: number; lng: number } | null {
+  try {
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length >= 10 && buf[0] === 0x15 && buf[5] === 0x1d) {
+      const lat = buf.readInt32LE(1) / 1e6;
+      const lng = buf.readInt32LE(6) / 1e6;
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+        return { lat, lng };
+      }
+    }
+  } catch {
+    // ignore malformed base64
+  }
+  return null;
+}
+
+/**
+ * 解析 Google Maps iOS 路線分享網址 (?geocode=...&daddr=...&saddr=...)
+ */
+function extractIosShareRouteFromUrl(resolvedUrl: string): ParsedGmapLocation | null {
+  let urlObj: URL;
+  try {
+    urlObj = new URL(resolvedUrl);
+  } catch {
+    return null;
+  }
+
+  const geocodeParam = urlObj.searchParams.get('geocode');
+  const saddr = urlObj.searchParams.get('saddr');
+  const daddr = urlObj.searchParams.get('daddr');
+
+  if (geocodeParam) {
+    const parts = geocodeParam.split(';').filter(Boolean);
+    const coords = parts.map(decodeGoogleGeocodeChunk).filter((c): c is { lat: number; lng: number } => Boolean(c));
+    if (coords.length >= 2) {
+      const originCoord = coords[0];
+      const destCoord = coords[coords.length - 1];
+      return {
+        origin: {
+          lat: originCoord.lat,
+          lng: originCoord.lng,
+          name: decodePlaceSegment(saddr ?? undefined),
+        },
+        lat: destCoord.lat,
+        lng: destCoord.lng,
+        name: decodePlaceSegment(daddr ?? undefined),
+        resolvedUrl,
+      };
+    }
+    if (coords.length === 1) {
+      return {
+        lat: coords[0].lat,
+        lng: coords[0].lng,
+        name: decodePlaceSegment(daddr ?? undefined),
+        resolvedUrl,
+      };
+    }
+  }
+
+  if (saddr && daddr) {
+    const sMatch = saddr.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+    const dMatch = daddr.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+    if (sMatch && dMatch) {
+      return {
+        origin: { lat: Number(sMatch[1]), lng: Number(sMatch[2]), name: null },
+        lat: Number(dMatch[1]),
+        lng: Number(dMatch[2]),
+        name: null,
+        resolvedUrl,
+      };
+    }
+  }
+
+  return null;
+}
+
 /**
  * 解析 Google Maps 路線導航網址 (/maps/dir/起點/終點/...)
  */
 function extractDirRouteFromUrl(resolvedUrl: string): ParsedGmapLocation | null {
+  const iosRoute = extractIosShareRouteFromUrl(resolvedUrl);
+  if (iosRoute) return iosRoute;
+
   if (!resolvedUrl.includes('/maps/dir/')) return null;
 
   const dirMatch = resolvedUrl.match(/\/maps\/dir\/([^/@?]+)\/([^/@?]+)/);

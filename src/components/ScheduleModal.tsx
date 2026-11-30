@@ -1,4 +1,4 @@
-import { Clock, X } from 'lucide-react';
+import { Clock, ExternalLink, X } from 'lucide-react';
 import type { BusSchedule, BusServiceDay } from '../types/tdx';
 
 interface ScheduleModalProps {
@@ -136,9 +136,20 @@ export function ScheduleModal({
             </div>
 
             {uniqueTimes.length === 0 ? (
-              <p className="text-[13px] text-muted py-6 text-center">
-                TDX 未提供此路線固定時刻表
-              </p>
+              <div className="py-6 text-center space-y-3">
+                <p className="text-[13px] text-muted">
+                  TDX 未提供此路線固定時刻表
+                </p>
+                <a
+                  href={`https://busplus.app/search?q=${encodeURIComponent(routeName)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-ground border border-hairline text-[13px] font-medium text-ink"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-oxblood" />
+                  <span>至 Bus+ 查看官方時刻表</span>
+                </a>
+              </div>
             ) : (
               <div className="grid grid-cols-4 gap-2">
                 {uniqueTimes.map((t) => {

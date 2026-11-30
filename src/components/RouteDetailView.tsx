@@ -397,6 +397,7 @@ export function RouteDetailView({
           buses={dirBuses}
           userLocation={userLocation}
           focusedStopUid={focusedStopUid}
+          onCollapseMap={() => setMapOpen(false)}
         />
       )}
 
@@ -435,7 +436,7 @@ export function RouteDetailView({
               查無此路線站序資料
             </p>
           ) : (
-            <div className="card-embedded rounded-xl divide-y divide-hairline overflow-hidden">
+            <div className="card-embedded rounded-xl overflow-hidden">
               {stops.map((stop, idx) => {
                 const eta = etaByStopUid.get(stop.StopUID);
                 const nearBuses = nearBusesByStopUid.get(stop.StopUID) ?? [];
@@ -459,6 +460,7 @@ export function RouteDetailView({
                 const isNearest = nearestStopInfo?.stopUID === stop.StopUID;
                 const hasBusAtStop = Boolean(arrivingBus);
                 const hasBusBetween = Boolean(departingBus);
+                const isLast = idx === stops.length - 1;
 
                 return (
                   <button
@@ -466,12 +468,16 @@ export function RouteDetailView({
                     ref={isNearest ? nearestRowRef : undefined}
                     type="button"
                     onClick={() => setActiveStop(stop)}
-                    className={`w-full pl-3.5 pr-2 py-3 flex items-center justify-between gap-2 text-left active:bg-ground/60 transition-colors relative ${
-                      isNearest ? 'bg-oxblood/[0.04]' : ''
+                    className={`w-full pl-3.5 pr-2 flex items-stretch justify-between text-left active:bg-ground/60 transition-colors relative ${
+                      isNearest ? 'bg-oxblood/[0.05]' : ''
                     }`}
                   >
-                    {/* Left: ETA Pill + Stop Name */}
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {/* Left: ETA Pill + Stop Name (分隔線只畫在左側內容區，不切斷右側線軸) */}
+                    <div
+                      className={`flex items-center gap-3 min-w-0 flex-1 py-3 ${
+                        !isLast ? 'border-b border-hairline' : ''
+                      }`}
+                    >
                       <span
                         className={`font-mono-label w-[74px] shrink-0 text-center py-1 rounded-lg text-[12px] font-bold ${
                           formatted.isUrgent
@@ -484,7 +490,7 @@ export function RouteDetailView({
                         {formatted.label}
                       </span>
 
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 pr-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[15px] font-medium text-ink truncate">
                             {stop.StopName.Zh_tw}
@@ -500,27 +506,27 @@ export function RouteDetailView({
                           </span>
                         )}
                       </div>
-                    </div>
 
-                    {/* Right: Bus+ 風格垂直線軸與即時車輛標記 */}
-                    <div className="w-24 shrink-0 self-stretch flex items-center justify-end relative pr-2">
-                      {/* 垂直軌道線 */}
-                      <div
-                        className="w-[2px] bg-hairline absolute right-3.5"
-                        style={{
-                          top: idx === 0 ? '50%' : 0,
-                          bottom: idx === stops.length - 1 ? '50%' : 0,
-                        }}
-                      />
-
-                      {/* 在站上的公車標記 (進站中) */}
+                      {/* 在站上的公車車號（放在線軸左側，不壓到圓點） */}
                       {arrivingBus && (
-                        <span className="mr-5 px-1.5 py-0.5 rounded bg-oxblood text-white font-mono-label text-[10px] font-bold shadow-sm z-10 whitespace-nowrap">
+                        <span className="px-1.5 py-0.5 rounded bg-oxblood text-white font-mono-label text-[10px] font-bold shadow-sm shrink-0 whitespace-nowrap">
                           {arrivingBus.PlateNumb}
                         </span>
                       )}
+                    </div>
 
-                      {/* 站點圓點 */}
+                    {/* Right: 連續置中垂直線軸 */}
+                    <div className="w-8 shrink-0 relative flex items-center justify-center">
+                      {/* 垂直軌道線（精準置中） */}
+                      <div
+                        className="w-[2px] bg-hairline absolute left-1/2 -translate-x-1/2"
+                        style={{
+                          top: idx === 0 ? '50%' : 0,
+                          bottom: isLast ? '50%' : 0,
+                        }}
+                      />
+
+                      {/* 站點圓點（精準置中於軌道線上） */}
                       <span
                         className={`w-2.5 h-2.5 rounded-full z-10 border-2 ${
                           hasBusAtStop
@@ -533,7 +539,7 @@ export function RouteDetailView({
 
                       {/* 離站往下一站路上的公車標記 */}
                       {hasBusBetween && departingBus && (
-                        <div className="absolute right-2 -bottom-2.5 z-20 flex items-center gap-1">
+                        <div className="absolute right-2 -bottom-2.5 z-20 flex items-center gap-1.5">
                           <span className="px-1.5 py-0.5 rounded bg-ink text-ground font-mono-label text-[9px] font-bold shadow-sm whitespace-nowrap">
                             {departingBus.PlateNumb}
                           </span>
