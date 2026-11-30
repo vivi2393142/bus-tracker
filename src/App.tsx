@@ -22,6 +22,7 @@ import { RouteDetailView } from './components/RouteDetailView';
 import { GroupManagerModal } from './components/GroupManagerModal';
 import { NearbyView } from './components/NearbyView';
 import { RoutePlannerView } from './components/RoutePlannerView';
+import { EtaPillWithProgress } from './components/EtaPillWithProgress';
 
 type Tab = 'favorites' | 'nearby' | 'route';
 
@@ -48,6 +49,7 @@ export default function App() {
 
   const [groupEtas, setGroupEtas] = useState<Record<string, BusEta | undefined>>({});
   const [refreshingGroup, setRefreshingGroup] = useState(false);
+  const [refreshCycleKey, setRefreshCycleKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
   // 載入 IndexedDB 中的自訂分群，並支援 ?group=<id>、?gmap=<url> 與 ?key=<secret>
@@ -134,7 +136,8 @@ export default function App() {
         );
         nextMap[item.id] = match;
       }
-      setGroupEtas(nextMap);
+      setGroupEtas((prev) => ({ ...prev, ...nextMap }));
+      setRefreshCycleKey((k) => k + 1);
 
       const now = new Date();
       setLastUpdated(
@@ -380,17 +383,11 @@ export default function App() {
                       className="w-full card-embedded rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <span
-                          className={`font-mono-label w-20 shrink-0 text-center py-1.5 rounded-lg text-[13px] font-bold ${
-                            formatted.isUrgent
-                              ? 'bg-oxblood text-white'
-                              : formatted.isDepartingSoon
-                                ? 'bg-surface text-oxblood border border-oxblood/30'
-                                : 'bg-neutral-pill text-ink'
-                          }`}
-                        >
-                          {formatted.label}
-                        </span>
+                        <EtaPillWithProgress
+                          formatted={formatted}
+                          isLoading={refreshingGroup && !eta}
+                          cycleKey={refreshCycleKey}
+                        />
 
                         <div className="min-w-0">
                           <div className="flex items-baseline gap-2">
