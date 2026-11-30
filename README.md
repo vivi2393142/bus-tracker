@@ -1,6 +1,19 @@
-# Bus Tracker — 台灣極簡公車查詢 PWA
+<div align="center">
+  <img src="./public/icons/icon.svg" alt="Bus Tracker Logo" width="72" height="72" />
+  <h1>Bus Tracker — 台灣極簡公車查詢 PWA</h1>
+  <p>
+    <a href="https://github.com/vivi2393142/bus-tracker/actions/workflows/ci.yml">
+      <img src="https://github.com/vivi2393142/bus-tracker/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+    </a>
+    <a href="https://bus-tracker-lake-six.vercel.app/">
+      <img src="https://img.shields.io/badge/Live%20PWA-Vercel-17161a?style=flat" alt="Live PWA" />
+    </a>
+  </p>
+</div>
 
 專為 **iPhone Safari PWA** 設計的台灣跨縣市公車即時動態與 YouBike 查詢應用。零廣告、無多餘雜訊，採用 Quiet-Luxury 編輯排版美學，並以單一 Vercel 平台零成本託管。
+
+* **線上網址**：[https://bus-tracker-lake-six.vercel.app/](https://bus-tracker-lake-six.vercel.app/)
 
 ---
 

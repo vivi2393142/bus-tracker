@@ -81,7 +81,12 @@ export default defineConfig(({ mode }) => {
   if (env.TDX_CLIENT_ID) process.env.TDX_CLIENT_ID = env.TDX_CLIENT_ID;
   if (env.TDX_CLIENT_SECRET) process.env.TDX_CLIENT_SECRET = env.TDX_CLIENT_SECRET;
 
+  const commitSha = (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7);
+
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(commitSha),
+    },
     plugins: [
       react(),
       tailwindcss(),

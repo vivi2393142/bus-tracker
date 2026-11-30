@@ -174,9 +174,14 @@ export default function App() {
       <header className="pt-safe px-5 pb-0 bg-ground/95 backdrop-blur-sm sticky top-0 z-20 border-b border-hairline/80">
         <div className="max-w-md mx-auto">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-oxblood font-bold">
-              LIVE · TAIWAN BUS
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-oxblood font-bold">
+                LIVE · TAIWAN BUS
+              </span>
+              <span className="font-mono-label text-[10px] text-muted/70">
+                #{__APP_VERSION__}
+              </span>
+            </div>
             <div className="flex items-center gap-2">
               {lastUpdated && (
                 <span className="font-mono-label text-[11px] text-muted">
