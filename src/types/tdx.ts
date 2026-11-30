@@ -1,0 +1,116 @@
+export type TdxCityScope =
+  | 'Taipei'
+  | 'NewTaipei'
+  | 'Chiayi'
+  | 'ChiayiCounty'
+  | 'InterCity';
+
+export type SearchRegionFilter = 'all' | 'greaterTaipei' | 'chiayi' | 'interCity';
+
+export const CITY_LABELS: Record<TdxCityScope, string> = {
+  Taipei: '臺北市',
+  NewTaipei: '新北市',
+  Chiayi: '嘉義市',
+  ChiayiCounty: '嘉義縣',
+  InterCity: '公路客運',
+};
+
+export interface LocalizedName {
+  Zh_tw: string;
+  En?: string;
+}
+
+export interface GeoPoint {
+  PositionLat: number;
+  PositionLon: number;
+}
+
+export interface BusRouteStatic {
+  RouteUID: string;
+  RouteID: string;
+  RouteName: LocalizedName;
+  City: TdxCityScope;
+  DepartureStopNameZh: string;
+  DestinationStopNameZh: string;
+  /** 是否為環狀線（起訖站相同或僅單向） */
+  isCircular?: boolean;
+}
+
+export interface BusStopItem {
+  StopUID: string;
+  StopID: string;
+  StopName: LocalizedName;
+  StopSequence: number;
+  StopPosition: GeoPoint;
+}
+
+export interface BusStopOfRoute {
+  RouteUID: string;
+  RouteName: LocalizedName;
+  Direction: number; // 0: 去程, 1: 返程, 2: 迴圈
+  Stops: BusStopItem[];
+}
+
+export interface BusEta {
+  StopUID: string;
+  StopName: LocalizedName;
+  RouteUID: string;
+  RouteName: LocalizedName;
+  Direction: number;
+  EstimateTime?: number; // 秒數
+  StopStatus: number; // 0: 正常, 1: 尚未發車, 2: 交管不停靠, 3: 末班車已過, 4: 今日未營運
+  NextBusTime?: string; // ISO datetime
+  PlateNumb?: string;
+}
+
+export interface BusNearStop {
+  PlateNumb: string;
+  RouteUID: string;
+  Direction: number;
+  StopUID: string;
+  StopName: LocalizedName;
+  StopSequence: number;
+  A2EventType: number; // 0: 離站, 1: 進站
+  BusStatus: number;
+}
+
+export interface BusScheduleStopTime {
+  StopSequence: number;
+  StopUID: string;
+  ArrivalTime?: string; // HH:mm
+  DepartureTime?: string; // HH:mm
+}
+
+export interface BusSchedule {
+  RouteUID: string;
+  Direction: number;
+  Timetables?: Array<{
+    TripID: string;
+    StopTimes: BusScheduleStopTime[];
+  }>;
+}
+
+export interface FavoriteStopItem {
+  id: string; // `${city}:${routeUID}:${direction}:${stopUID}`
+  city: TdxCityScope;
+  routeUID: string;
+  routeName: string;
+  direction: number;
+  directionLabel: string;
+  stopUID: string;
+  stopName: string;
+}
+
+export interface FavoriteGroup {
+  id: string;
+  name: string;
+  items: FavoriteStopItem[];
+}
+
+export interface SearchHistoryEntry {
+  city: TdxCityScope;
+  routeUID: string;
+  routeName: string;
+  subTitle: string;
+  searchedAt: number;
+}
