@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Bike, Bus, LocateFixed, RefreshCw } from 'lucide-react';
+import { Bike, Bus, LocateFixed, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import type {
   BusEta,
   NearbyBikeStation,
@@ -31,6 +31,7 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
   const [bikeStations, setBikeStations] = useState<NearbyBikeStation[]>([]);
   const [loading, setLoading] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
 
   const [expandedStopUid, setExpandedStopUid] = useState<string | null>(null);
   const [stopEtas, setStopEtas] = useState<Record<string, BusEta[]>>({});
@@ -196,7 +197,35 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
     <div className="space-y-3.5">
       {/* 地圖容器 */}
       <div className="card-embedded rounded-xl overflow-hidden relative">
-        <div ref={mapContainerRef} className="w-full h-52 z-0" />
+        <div
+          ref={mapContainerRef}
+          className={`w-full z-0 transition-[height] duration-200 ${
+            isMapExpanded ? 'h-[62dvh]' : 'h-64'
+          }`}
+        />
+        <div className="absolute top-2.5 left-2.5 z-10">
+          <button
+            type="button"
+            onClick={() => {
+              setIsMapExpanded((prev) => !prev);
+              setTimeout(() => mapRef.current?.invalidateSize(), 220);
+            }}
+            className="card-embedded px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-ink flex items-center gap-1 active:bg-neutral-pill"
+            aria-label={isMapExpanded ? '縮小地圖' : '放大地圖'}
+          >
+            {isMapExpanded ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5 text-oxblood" />
+                <span>縮小</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5 text-oxblood" />
+                <span>放大</span>
+              </>
+            )}
+          </button>
+        </div>
         <div className="absolute top-2.5 right-2.5 z-10 flex gap-1.5">
           <button
             type="button"

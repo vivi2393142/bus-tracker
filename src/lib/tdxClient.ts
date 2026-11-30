@@ -327,6 +327,7 @@ export async function resolveLocationInput(input: string): Promise<{
   lat: number;
   lng: number;
   name: string;
+  origin?: { lat: number; lng: number; name: string };
 }> {
   const trimmed = input.trim();
 
@@ -352,6 +353,7 @@ export async function resolveLocationInput(input: string): Promise<{
     lat?: number;
     lng?: number;
     name?: string | null;
+    origin?: { lat: number; lng: number; name?: string | null };
     error?: string;
   };
 
@@ -363,6 +365,15 @@ export async function resolveLocationInput(input: string): Promise<{
     lat: data.lat,
     lng: data.lng,
     name: data.name ?? `${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}`,
+    origin: data.origin
+      ? {
+          lat: data.origin.lat,
+          lng: data.origin.lng,
+          name:
+            data.origin.name ??
+            `${data.origin.lat.toFixed(4)}, ${data.origin.lng.toFixed(4)}`,
+        }
+      : undefined,
   };
 }
 

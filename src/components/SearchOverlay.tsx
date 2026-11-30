@@ -113,25 +113,20 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <div
-            onClick={() => {
-              if (useSystemKeyboard) {
-                inputRef.current?.focus();
-              } else {
-                setUseSystemKeyboard(false);
-              }
-            }}
-            className="flex-1 card-embedded rounded-lg px-3 py-2 flex items-center gap-2"
-          >
+          <div className="flex-1 card-embedded rounded-lg px-3 py-2 flex items-center gap-2">
             <Search className="w-4 h-4 text-muted shrink-0" />
             <input
               ref={inputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onClick={() => {
+                if (!useSystemKeyboard) {
+                  handleSwitchSystemKeyboard();
+                }
+              }}
               inputMode={useSystemKeyboard ? 'text' : 'none'}
-              readOnly={!useSystemKeyboard}
-              placeholder="搜尋公車路線或起訖方向"
+              placeholder="點此打字或用下方公車鍵盤"
               className="w-full bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
             />
             {query && (

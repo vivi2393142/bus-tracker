@@ -121,8 +121,19 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
       setLoading(true);
       setError(null);
       try {
-        const activeOrigin = origin ?? (await detectOrigin());
         const resolvedDest = await resolveLocationInput(rawDest);
+        let activeOrigin: PointState;
+        if (resolvedDest.origin) {
+          activeOrigin = {
+            lat: resolvedDest.origin.lat,
+            lng: resolvedDest.origin.lng,
+            label: resolvedDest.origin.name,
+          };
+          setOrigin(activeOrigin);
+        } else {
+          activeOrigin = origin ?? (await detectOrigin());
+        }
+
         setDestPoint({
           lat: resolvedDest.lat,
           lng: resolvedDest.lng,
@@ -220,8 +231,10 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
 
         {/* 運具模式切換 */}
         <div className="flex items-center justify-between pt-2 border-t border-hairline">
-          <span className="text-[12px] text-muted">
-            {destPoint ? `目的地：${destPoint.label}` : '支援 maps.app.goo.gl 分享短網址'}
+          <span className="text-[12px] text-muted truncate pr-2">
+            {destPoint
+              ? `${origin ? origin.label : '目前位置'} → ${destPoint.label}`
+              : '支援 Google Maps 地點或路線導航分享連結'}
           </span>
           <button
             type="button"

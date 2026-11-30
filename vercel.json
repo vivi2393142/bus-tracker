@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/tdx/:path*",
+      "destination": "/api/tdx?path=:path*"
+    },
+    {
       "source": "/((?!api/|assets/|manifest\\.webmanifest|sw\\.js|workbox-.*|icons/).*)",
       "destination": "/index.html"
     }
