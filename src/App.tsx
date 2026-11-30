@@ -154,17 +154,17 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#f5f4f2] text-[#17161a]">
+    <div className="min-h-dvh flex flex-col bg-ground text-ink">
       {/* Top Floating Chrome */}
-      <header className="pt-safe px-5 pb-0 bg-[#f5f4f2]/95 backdrop-blur-sm sticky top-0 z-20 border-b border-[#e3e1dd]/80">
+      <header className="pt-safe px-5 pb-0 bg-ground/95 backdrop-blur-sm sticky top-0 z-20 border-b border-hairline/80">
         <div className="max-w-md mx-auto">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-[#8a2233] font-bold">
+            <span className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-oxblood font-bold">
               LIVE · TAIWAN BUS
             </span>
             <div className="flex items-center gap-2">
               {lastUpdated && (
-                <span className="font-mono-label text-[11px] text-[#6b6a72]">
+                <span className="font-mono-label text-[11px] text-muted">
                   {lastUpdated} 更新
                 </span>
               )}
@@ -173,7 +173,7 @@ export default function App() {
                   type="button"
                   onClick={() => void refreshActiveGroupEtas()}
                   disabled={refreshingGroup}
-                  className="p-1 text-[#6b6a72] active:text-[#17161a]"
+                  className="p-1 text-muted active:text-ink"
                   aria-label="重新整理"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshingGroup ? 'animate-spin' : ''}`} />
@@ -182,7 +182,7 @@ export default function App() {
             </div>
           </div>
 
-          <h1 className="font-serif-display text-[32px] leading-[1.1] font-medium text-[#17161a] mb-3">
+          <h1 className="font-serif-display text-[32px] leading-[1.1] font-medium text-ink mb-3">
             我的乘車
           </h1>
 
@@ -192,8 +192,8 @@ export default function App() {
             onClick={() => setSearchOpen(true)}
             className="w-full card-embedded rounded-lg px-3.5 py-2.5 flex items-center gap-2.5 text-left active:scale-[0.99] transition-transform mb-3"
           >
-            <Search className="w-4 h-4 text-[#6b6a72] shrink-0" />
-            <span className="text-[14px] text-[#6b6a72]">
+            <Search className="w-4 h-4 text-muted shrink-0" />
+            <span className="text-[14px] text-muted">
               搜尋公車路線、站牌或起訖點
             </span>
           </button>
@@ -211,8 +211,8 @@ export default function App() {
                       onClick={() => setActiveGroupId(g.id)}
                       className={`pb-2.5 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors ${
                         isSelected
-                          ? 'border-[#8a2233] text-[#17161a]'
-                          : 'border-transparent text-[#6b6a72]'
+                          ? 'border-oxblood text-ink'
+                          : 'border-transparent text-muted'
                       }`}
                     >
                       {g.name}
@@ -224,7 +224,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setGroupManagerOpen(true)}
-                className="pb-2.5 pl-2 text-[12px] text-[#6b6a72] hover:text-[#17161a] flex items-center gap-1 shrink-0"
+                className="pb-2.5 pl-2 text-[12px] text-muted hover:text-ink flex items-center gap-1 shrink-0"
                 aria-label="管理分群"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -241,19 +241,19 @@ export default function App() {
           <>
             {!activeGroup || activeGroup.items.length === 0 ? (
               <div className="card-embedded rounded-xl p-6 text-center">
-                <p className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-[#8a2233] mb-1.5">
+                <p className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-oxblood mb-1.5">
                   EMPTY GROUP
                 </p>
                 <h2 className="font-serif-display text-[22px] font-medium mb-2">
                   「{activeGroup?.name ?? '最愛'}」尚未加入站牌
                 </h2>
-                <p className="text-[14px] text-[#6b6a72] leading-relaxed mb-4">
+                <p className="text-[14px] text-muted leading-relaxed mb-4">
                   點擊上方搜尋列使用公車鍵盤查找路線，點選任一站牌即可收藏到此分群。
                 </p>
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  className="px-4 py-2 rounded-lg bg-[#8a2233] text-[#ffffff] text-[13px] font-medium active:opacity-90"
+                  className="px-4 py-2 rounded-lg bg-oxblood text-white text-[13px] font-medium active:opacity-90"
                 >
                   立即搜尋公車
                 </button>
@@ -291,10 +291,10 @@ export default function App() {
                         <span
                           className={`font-mono-label w-20 shrink-0 text-center py-1.5 rounded-lg text-[13px] font-bold ${
                             formatted.isUrgent
-                              ? 'bg-[#8a2233] text-[#ffffff]'
+                              ? 'bg-oxblood text-white'
                               : formatted.isDepartingSoon
-                                ? 'bg-[#ffffff] text-[#8a2233] border border-[#8a2233]/30'
-                                : 'bg-[#ededeb] text-[#17161a]'
+                                ? 'bg-surface text-oxblood border border-oxblood/30'
+                                : 'bg-neutral-pill text-ink'
                           }`}
                         >
                           {formatted.label}
@@ -302,21 +302,21 @@ export default function App() {
 
                         <div className="min-w-0">
                           <div className="flex items-baseline gap-2">
-                            <span className="font-mono-label text-[16px] font-bold text-[#17161a]">
+                            <span className="font-mono-label text-[16px] font-bold text-ink">
                               {item.routeName}
                             </span>
-                            <span className="text-[12px] text-[#6b6a72] truncate">
+                            <span className="text-[12px] text-muted truncate">
                               {item.directionLabel}
                             </span>
                           </div>
-                          <p className="text-[15px] font-medium text-[#17161a] truncate mt-0.5">
+                          <p className="text-[15px] font-medium text-ink truncate mt-0.5">
                             {item.stopName}
                           </p>
                         </div>
                       </div>
 
                       {formatted.plateNumb && (
-                        <span className="font-mono-label text-[11px] text-[#6b6a72] shrink-0">
+                        <span className="font-mono-label text-[11px] text-muted shrink-0">
                           {formatted.plateNumb}
                         </span>
                       )}
@@ -359,8 +359,8 @@ export default function App() {
             onClick={() => setActiveTab('favorites')}
             className={`flex-1 py-2 rounded-lg flex flex-col items-center gap-0.5 text-[11px] font-medium transition-colors ${
               activeTab === 'favorites'
-                ? 'text-[#8a2233] bg-[#f5f4f2]'
-                : 'text-[#6b6a72]'
+                ? 'text-oxblood bg-ground'
+                : 'text-muted'
             }`}
           >
             <Bus className="w-4 h-4" />
@@ -372,8 +372,8 @@ export default function App() {
             onClick={() => setActiveTab('nearby')}
             className={`flex-1 py-2 rounded-lg flex flex-col items-center gap-0.5 text-[11px] font-medium transition-colors ${
               activeTab === 'nearby'
-                ? 'text-[#8a2233] bg-[#f5f4f2]'
-                : 'text-[#6b6a72]'
+                ? 'text-oxblood bg-ground'
+                : 'text-muted'
             }`}
           >
             <MapPin className="w-4 h-4" />
@@ -385,8 +385,8 @@ export default function App() {
             onClick={() => setActiveTab('route')}
             className={`flex-1 py-2 rounded-lg flex flex-col items-center gap-0.5 text-[11px] font-medium transition-colors ${
               activeTab === 'route'
-                ? 'text-[#8a2233] bg-[#f5f4f2]'
-                : 'text-[#6b6a72]'
+                ? 'text-oxblood bg-ground'
+                : 'text-muted'
             }`}
           >
             <Navigation className="w-4 h-4" />

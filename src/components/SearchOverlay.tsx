@@ -100,14 +100,14 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#f5f4f2] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-ground flex flex-col">
       {/* Top Search Header */}
-      <header className="pt-safe px-4 pb-3 border-b border-[#e3e1dd] bg-[#f5f4f2]">
+      <header className="pt-safe px-4 pb-3 border-b border-hairline bg-ground">
         <div className="max-w-md mx-auto flex items-center gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="p-2 -ml-2 rounded-lg text-[#17161a] active:bg-[#ededeb]"
+            className="p-2 -ml-2 rounded-lg text-ink active:bg-neutral-pill"
             aria-label="返回"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -123,7 +123,7 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
             }}
             className="flex-1 card-embedded rounded-lg px-3 py-2 flex items-center gap-2"
           >
-            <Search className="w-4 h-4 text-[#6b6a72] shrink-0" />
+            <Search className="w-4 h-4 text-muted shrink-0" />
             <input
               ref={inputRef}
               type="text"
@@ -132,7 +132,7 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
               inputMode={useSystemKeyboard ? 'text' : 'none'}
               readOnly={!useSystemKeyboard}
               placeholder="搜尋公車路線或起訖方向"
-              className="w-full bg-transparent text-[15px] text-[#17161a] placeholder:text-[#6b6a72] focus:outline-none"
+              className="w-full bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
             />
             {query && (
               <button
@@ -141,7 +141,7 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
                   e.stopPropagation();
                   setQuery('');
                 }}
-                className="p-0.5 text-[#6b6a72] hover:text-[#17161a]"
+                className="p-0.5 text-muted hover:text-ink"
                 aria-label="清除"
               >
                 <X className="w-4 h-4" />
@@ -156,7 +156,7 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
                 inputRef.current?.blur();
                 setUseSystemKeyboard(false);
               }}
-              className="px-2.5 py-2 rounded-lg text-[12px] font-medium text-[#8a2233] bg-[#ffffff] border border-[#e3e1dd]"
+              className="px-2.5 py-2 rounded-lg text-[12px] font-medium text-oxblood bg-surface border border-hairline"
             >
               公車鍵盤
             </button>
@@ -173,8 +173,8 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
                 onClick={() => setRegion(opt.id)}
                 className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors shrink-0 ${
                   region === opt.id
-                    ? 'bg-[#17161a] text-[#ffffff]'
-                    : 'bg-[#ffffff] text-[#6b6a72] border border-[#e3e1dd]'
+                    ? 'bg-ink text-ground'
+                    : 'bg-surface text-muted border border-hairline'
                 }`}
               >
                 {opt.label}
@@ -186,7 +186,7 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
             type="button"
             onClick={() => void loadRoutes(region, true)}
             disabled={loading}
-            className="p-1.5 text-[#6b6a72] hover:text-[#17161a] disabled:opacity-40"
+            className="p-1.5 text-muted hover:text-ink disabled:opacity-40"
             title="強制更新路線靜態快取"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -198,26 +198,26 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
       <div className="flex-1 overflow-y-auto px-4 py-3">
         <div className="max-w-md mx-auto">
           {error && (
-            <div className="card-embedded rounded-xl p-4 mb-3 text-[13px] text-[#8a2233]">
+            <div className="card-embedded rounded-xl p-4 mb-3 text-[13px] text-oxblood">
               {error}
             </div>
           )}
 
           {loading && routes.length === 0 ? (
-            <p className="font-mono-label text-[12px] text-[#6b6a72] py-8 text-center">
+            <p className="font-mono-label text-[12px] text-muted py-8 text-center">
               SYNCING ROUTES TO INDEXEDDB...
             </p>
           ) : !query.trim() ? (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-[#8a2233]">
+                <span className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-oxblood">
                   RECENT SEARCHES
                 </span>
                 {history.length > 0 && (
                   <button
                     type="button"
                     onClick={() => void clearSearchHistory().then(() => setHistory([]))}
-                    className="text-[12px] text-[#6b6a72] flex items-center gap-1"
+                    className="text-[12px] text-muted flex items-center gap-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>清除</span>
@@ -226,11 +226,11 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
               </div>
 
               {history.length === 0 ? (
-                <p className="text-[13px] text-[#6b6a72] py-6">
+                <p className="text-[13px] text-muted py-6">
                   使用下方公車鍵盤輸入路線編號（例如 247、紅31、內科），靜態資料已快取於本地。
                 </p>
               ) : (
-                <div className="card-embedded rounded-xl divide-y divide-[#e3e1dd]">
+                <div className="card-embedded rounded-xl divide-y divide-hairline">
                   {history.map((item) => (
                     <button
                       key={`${item.city}:${item.routeUID}`}
@@ -245,57 +245,57 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
                           DestinationStopNameZh: '',
                         })
                       }
-                      className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-[#f5f4f2]"
+                      className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-ground"
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono-label text-[16px] font-bold text-[#17161a]">
+                          <span className="font-mono-label text-[16px] font-bold text-ink">
                             {item.routeName}
                           </span>
-                          <span className="text-[11px] text-[#6b6a72] border border-[#e3e1dd] px-1.5 py-0.5 rounded">
+                          <span className="text-[11px] text-muted border border-hairline px-1.5 py-0.5 rounded">
                             {CITY_LABELS[item.city]}
                           </span>
                         </div>
-                        <p className="text-[12px] text-[#6b6a72] mt-0.5">{item.subTitle}</p>
+                        <p className="text-[12px] text-muted mt-0.5">{item.subTitle}</p>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-[#6b6a72]" />
+                      <ChevronRight className="w-4 h-4 text-muted" />
                     </button>
                   ))}
                 </div>
               )}
             </div>
           ) : filteredRoutes.length === 0 ? (
-            <p className="text-[13px] text-[#6b6a72] py-8 text-center">
+            <p className="text-[13px] text-muted py-8 text-center">
               找不到符合「{query}」的公車路線，可嘗試切換地區篩選。
             </p>
           ) : (
-            <div className="card-embedded rounded-xl divide-y divide-[#e3e1dd]">
+            <div className="card-embedded rounded-xl divide-y divide-hairline">
               {filteredRoutes.map((route) => (
                 <button
                   key={`${route.City}:${route.RouteUID}`}
                   type="button"
                   onClick={() => void handleSelect(route)}
-                  className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-[#f5f4f2]"
+                  className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-ground"
                 >
                   <div className="min-w-0 pr-3">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-label text-[16px] font-bold text-[#17161a]">
+                      <span className="font-mono-label text-[16px] font-bold text-ink">
                         {route.RouteName.Zh_tw}
                       </span>
-                      <span className="text-[11px] text-[#6b6a72] border border-[#e3e1dd] px-1.5 py-0.5 rounded shrink-0">
+                      <span className="text-[11px] text-muted border border-hairline px-1.5 py-0.5 rounded shrink-0">
                         {CITY_LABELS[route.City]}
                       </span>
                       {route.isCircular && (
-                        <span className="font-mono-label text-[10px] text-[#8a2233] border border-[#8a2233]/30 px-1.5 py-0.5 rounded shrink-0">
+                        <span className="font-mono-label text-[10px] text-oxblood border border-oxblood/30 px-1.5 py-0.5 rounded shrink-0">
                           環狀
                         </span>
                       )}
                     </div>
-                    <p className="text-[12px] text-[#6b6a72] mt-0.5 truncate">
+                    <p className="text-[12px] text-muted mt-0.5 truncate">
                       {route.DepartureStopNameZh} — {route.DestinationStopNameZh}
                     </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#6b6a72] shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-muted shrink-0" />
                 </button>
               ))}
             </div>

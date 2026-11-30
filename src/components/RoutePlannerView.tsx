@@ -35,7 +35,7 @@ function renderSectionBadge(section: MaaSSection, idx: number) {
     return (
       <span
         key={idx}
-        className="inline-flex items-center gap-1 text-[12px] text-[#6b6a72]"
+        className="inline-flex items-center gap-1 text-[12px] text-muted"
       >
         <Footprints className="w-3.5 h-3.5" />
         <span>{mins}分</span>
@@ -47,7 +47,7 @@ function renderSectionBadge(section: MaaSSection, idx: number) {
     return (
       <span
         key={idx}
-        className="inline-flex items-center gap-1 text-[12px] text-[#6b6a72]"
+        className="inline-flex items-center gap-1 text-[12px] text-muted"
       >
         <span>騎車 {mins}分</span>
       </span>
@@ -61,8 +61,8 @@ function renderSectionBadge(section: MaaSSection, idx: number) {
       key={idx}
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[12px] font-bold font-mono-label ${
         isBus
-          ? 'bg-[#8a2233] text-[#ffffff]'
-          : 'bg-[#17161a] text-[#ffffff]'
+          ? 'bg-oxblood text-white'
+          : 'bg-ink text-ground'
       }`}
     >
       {isBus ? <Bus className="w-3 h-3" /> : <TrainFront className="w-3 h-3" />}
@@ -173,15 +173,15 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
       {/* 起訖點卡片 */}
       <div className="card-embedded rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="font-mono-label text-[10px] uppercase tracking-[0.12em] text-[#8a2233] font-bold">
+          <span className="font-mono-label text-[10px] uppercase tracking-[0.12em] text-oxblood font-bold">
             GOOGLE MAPS → TDX ROUTING
           </span>
           <button
             type="button"
             onClick={() => void detectOrigin()}
-            className="text-[12px] text-[#6b6a72] flex items-center gap-1 active:text-[#17161a]"
+            className="text-[12px] text-muted flex items-center gap-1 active:text-ink"
           >
-            <LocateFixed className="w-3.5 h-3.5 text-[#8a2233]" />
+            <LocateFixed className="w-3.5 h-3.5 text-oxblood" />
             <span>{origin ? origin.label : '定位中...'}</span>
           </button>
         </div>
@@ -193,16 +193,16 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
             onChange={(e) => setDestInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void runPlanning(destInput)}
             placeholder="貼上 Google Maps 分享連結或經緯度座標"
-            className="w-full rounded-lg border border-[#e3e1dd] bg-[#f5f4f2] px-3.5 py-2.5 text-[14px] text-[#17161a] placeholder:text-[#6b6a72] focus:outline-none focus:border-[#8a2233]"
+            className="w-full rounded-lg border border-hairline bg-ground px-3.5 py-2.5 text-[14px] text-ink placeholder:text-muted focus:outline-none focus:border-oxblood"
           />
 
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => void handlePasteClipboard()}
-              className="flex-1 py-2 rounded-lg bg-[#f5f4f2] border border-[#e3e1dd] text-[13px] font-medium text-[#17161a] flex items-center justify-center gap-1.5 active:bg-[#ededeb]"
+              className="flex-1 py-2 rounded-lg bg-ground border border-hairline text-[13px] font-medium text-ink flex items-center justify-center gap-1.5 active:bg-neutral-pill"
             >
-              <ClipboardPaste className="w-4 h-4 text-[#8a2233]" />
+              <ClipboardPaste className="w-4 h-4 text-oxblood" />
               <span>貼上連結</span>
             </button>
 
@@ -210,7 +210,7 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
               type="button"
               onClick={() => void runPlanning(destInput)}
               disabled={loading || !destInput.trim()}
-              className="flex-1 py-2 rounded-lg bg-[#8a2233] text-[#ffffff] text-[13px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 active:opacity-90"
+              className="flex-1 py-2 rounded-lg bg-oxblood text-white text-[13px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 active:opacity-90"
             >
               <Navigation className="w-4 h-4" />
               <span>{loading ? '規劃中...' : '查詢最快路線'}</span>
@@ -219,8 +219,8 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
         </div>
 
         {/* 運具模式切換 */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#e3e1dd]">
-          <span className="text-[12px] text-[#6b6a72]">
+        <div className="flex items-center justify-between pt-2 border-t border-hairline">
+          <span className="text-[12px] text-muted">
             {destPoint ? `目的地：${destPoint.label}` : '支援 maps.app.goo.gl 分享短網址'}
           </span>
           <button
@@ -232,8 +232,8 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
             }}
             className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
               busOnly
-                ? 'bg-[#17161a] text-[#ffffff] border-[#17161a]'
-                : 'bg-[#ffffff] text-[#6b6a72] border-[#e3e1dd]'
+                ? 'bg-ink text-ground border-ink'
+                : 'bg-surface text-muted border-hairline'
             }`}
           >
             {busOnly ? '僅搭公車' : '公車 + 捷運'}
@@ -242,7 +242,7 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
       </div>
 
       {error && (
-        <div className="card-embedded rounded-xl p-4 text-[13px] text-[#8a2233]">
+        <div className="card-embedded rounded-xl p-4 text-[13px] text-oxblood">
           {error}
         </div>
       )}
@@ -263,23 +263,23 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
                 <button
                   type="button"
                   onClick={() => setExpandedIdx(isExpanded ? null : idx)}
-                  className="w-full p-4 text-left active:bg-[#f5f4f2]"
+                  className="w-full p-4 text-left active:bg-ground"
                 >
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-label text-[15px] font-bold text-[#17161a]">
+                      <span className="font-mono-label text-[15px] font-bold text-ink">
                         {formatHHMM(plan.start_time)} – {formatHHMM(plan.end_time)}
                       </span>
                       {idx === 0 && (
-                        <span className="font-mono-label text-[10px] uppercase px-1.5 py-0.5 rounded bg-[#8a2233] text-[#ffffff]">
+                        <span className="font-mono-label text-[10px] uppercase px-1.5 py-0.5 rounded bg-oxblood text-white">
                           最快抵達
                         </span>
                       )}
                     </div>
 
-                    <div className="font-mono-label text-[12px] text-[#6b6a72]">
+                    <div className="font-mono-label text-[12px] text-muted">
                       {totalFare > 0 && <span className="mr-2">NT${totalFare}</span>}
-                      <span className="text-[#17161a] font-bold">約 {totalMins} 分</span>
+                      <span className="text-ink font-bold">約 {totalMins} 分</span>
                     </div>
                   </div>
 
@@ -289,7 +289,7 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
                       <div key={sIdx} className="flex items-center gap-1.5">
                         {renderSectionBadge(sec, sIdx)}
                         {sIdx < plan.sections.length - 1 && (
-                          <ArrowRight className="w-3 h-3 text-[#6b6a72]" />
+                          <ArrowRight className="w-3 h-3 text-muted" />
                         )}
                       </div>
                     ))}
@@ -298,7 +298,7 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
 
                 {/* 詳細分段步驟 */}
                 {isExpanded && (
-                  <div className="border-t border-[#e3e1dd] bg-[#f5f4f2]/50 px-4 py-3 space-y-2.5">
+                  <div className="border-t border-hairline bg-ground/50 px-4 py-3 space-y-2.5">
                     {plan.sections.map((sec, sIdx) => {
                       const mins = Math.max(
                         1,
@@ -310,27 +310,27 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
 
                       return (
                         <div key={sIdx} className="text-[13px] flex items-start gap-2.5">
-                          <span className="font-mono-label text-[11px] text-[#6b6a72] mt-0.5 shrink-0">
+                          <span className="font-mono-label text-[11px] text-muted mt-0.5 shrink-0">
                             {formatHHMM(sec.departure?.time ?? '')}
                           </span>
                           <div className="min-w-0">
                             {isTransit ? (
                               <>
-                                <p className="font-medium text-[#17161a]">
+                                <p className="font-medium text-ink">
                                   搭乘 {sec.transport?.shortName || sec.transport?.name}
                                   {sec.transport?.headsign && (
-                                    <span className="text-[#6b6a72] font-normal">
+                                    <span className="text-muted font-normal">
                                       {' '}
                                       (往 {sec.transport.headsign})
                                     </span>
                                   )}
                                 </p>
-                                <p className="text-[12px] text-[#6b6a72]">
+                                <p className="text-[12px] text-muted">
                                   {fromName} 上車 → {toName} 下車（{mins} 分鐘）
                                 </p>
                               </>
                             ) : (
-                              <p className="text-[#6b6a72]">
+                              <p className="text-muted">
                                 {sec.type === 'cycle' ? '騎乘自行車' : '步行'}至{' '}
                                 {toName || '目的地'}（約 {mins} 分鐘）
                               </p>

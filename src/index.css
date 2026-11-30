@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  --color-ground: var(--bg-ground);
+  --color-surface: var(--bg-surface);
+  --color-ink: var(--ink-primary);
+  --color-muted: var(--ink-muted);
+  --color-hairline: var(--border-hairline);
+  --color-oxblood: var(--accent-oxblood);
+  --color-neutral-pill: var(--status-neutral);
+}
+
 @layer base {
   :root {
     --bg-ground: #f5f4f2;
@@ -9,6 +19,18 @@
     --border-hairline: #e3e1dd;
     --accent-oxblood: #8a2233;
     --status-neutral: #ededeb;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-ground: #121214;
+      --bg-surface: #1b1b1f;
+      --ink-primary: #f2f1ef;
+      --ink-muted: #8e8d96;
+      --border-hairline: #2c2c32;
+      --accent-oxblood: #c94156;
+      --status-neutral: #25252b;
+    }
   }
 
   html,
@@ -40,6 +62,20 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
+@media (prefers-color-scheme: dark) {
+  .card-embedded {
+    box-shadow:
+      0 2px 6px -1px rgba(0, 0, 0, 0.45),
+      0 0 0 0.5px rgba(255, 255, 255, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Quiet-Luxury Dark Map Tiles */
+  .leaflet-tile-pane {
+    filter: invert(0.92) hue-rotate(180deg) brightness(0.88) contrast(0.95);
+  }
+}
+
 /* iPhone Safe Area helpers */
 .pt-safe {
   padding-top: max(12px, env(safe-area-inset-top));
@@ -47,4 +83,12 @@
 
 .pb-safe {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

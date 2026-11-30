@@ -201,16 +201,16 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
           <button
             type="button"
             onClick={requestGpsLocation}
-            className="card-embedded px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-[#17161a] flex items-center gap-1 active:bg-[#ededeb]"
+            className="card-embedded px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-ink flex items-center gap-1 active:bg-neutral-pill"
           >
-            <LocateFixed className="w-3.5 h-3.5 text-[#8a2233]" />
+            <LocateFixed className="w-3.5 h-3.5 text-oxblood" />
             <span>定位</span>
           </button>
           <button
             type="button"
             onClick={() => void loadNearbyData(center.lat, center.lon)}
             disabled={loading}
-            className="card-embedded p-1.5 rounded-lg text-[#17161a] active:bg-[#ededeb]"
+            className="card-embedded p-1.5 rounded-lg text-ink active:bg-neutral-pill"
             aria-label="重新整理"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -219,7 +219,7 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
       </div>
 
       {locError && (
-        <p className="font-mono-label text-[11px] text-[#6b6a72]">{locError}</p>
+        <p className="font-mono-label text-[11px] text-muted">{locError}</p>
       )}
 
       {/* 切換公車站牌 / YouBike 2.0 */}
@@ -229,8 +229,8 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
           onClick={() => setMode('bus')}
           className={`flex-1 py-2 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
             mode === 'bus'
-              ? 'bg-[#17161a] text-[#ffffff]'
-              : 'card-embedded text-[#6b6a72]'
+              ? 'bg-ink text-ground'
+              : 'card-embedded text-muted'
           }`}
         >
           <Bus className="w-4 h-4" />
@@ -242,8 +242,8 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
           onClick={() => setMode('bike')}
           className={`flex-1 py-2 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
             mode === 'bike'
-              ? 'bg-[#8a2233] text-[#ffffff]'
-              : 'card-embedded text-[#6b6a72]'
+              ? 'bg-oxblood text-white'
+              : 'card-embedded text-muted'
           }`}
         >
           <Bike className="w-4 h-4" />
@@ -255,7 +255,7 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
       {mode === 'bus' ? (
         <div className="space-y-2">
           {busStops.length === 0 && !loading ? (
-            <p className="text-[13px] text-[#6b6a72] py-6 text-center">
+            <p className="text-[13px] text-muted py-6 text-center">
               附近 500m 內查無公車站牌
             </p>
           ) : (
@@ -267,31 +267,31 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
                   <button
                     type="button"
                     onClick={() => void handleToggleStop(stop)}
-                    className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-[#f5f4f2]"
+                    className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-ground"
                   >
                     <div className="min-w-0 pr-2">
-                      <p className="text-[15px] font-medium text-[#17161a] truncate">
+                      <p className="text-[15px] font-medium text-ink truncate">
                         {stop.StopName.Zh_tw}
                       </p>
                       {stop.StopAddress && (
-                        <p className="text-[12px] text-[#6b6a72] truncate mt-0.5">
+                        <p className="text-[12px] text-muted truncate mt-0.5">
                           {stop.StopAddress}
                         </p>
                       )}
                     </div>
-                    <span className="font-mono-label text-[12px] text-[#8a2233] shrink-0">
+                    <span className="font-mono-label text-[12px] text-oxblood shrink-0">
                       {stop.distanceMeters}m
                     </span>
                   </button>
 
                   {isExpanded && (
-                    <div className="border-t border-[#e3e1dd] bg-[#f5f4f2]/50 divide-y divide-[#e3e1dd]">
+                    <div className="border-t border-hairline bg-ground/50 divide-y divide-hairline">
                       {loadingStopUid === stop.StopUID ? (
-                        <p className="font-mono-label text-[11px] text-[#6b6a72] p-3 text-center">
+                        <p className="font-mono-label text-[11px] text-muted p-3 text-center">
                           LOADING LIVE BUSES...
                         </p>
                       ) : etas.length === 0 ? (
-                        <p className="text-[12px] text-[#6b6a72] p-3 text-center">
+                        <p className="text-[12px] text-muted p-3 text-center">
                           目前無即時動態資料
                         </p>
                       ) : (
@@ -309,16 +309,16 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
                                 stop.City &&
                                 onSelectRoute(stop.City, eta.RouteUID, eta.RouteName.Zh_tw)
                               }
-                              className="w-full px-4 py-2.5 flex items-center justify-between text-left active:bg-[#ededeb]"
+                              className="w-full px-4 py-2.5 flex items-center justify-between text-left active:bg-neutral-pill"
                             >
-                              <span className="font-mono-label text-[14px] font-bold text-[#17161a]">
+                              <span className="font-mono-label text-[14px] font-bold text-ink">
                                 {eta.RouteName.Zh_tw}
                               </span>
                               <span
                                 className={`font-mono-label text-[12px] px-2 py-0.5 rounded ${
                                   formatted.isUrgent
-                                    ? 'bg-[#8a2233] text-[#ffffff]'
-                                    : 'bg-[#ededeb] text-[#17161a]'
+                                    ? 'bg-oxblood text-white'
+                                    : 'bg-neutral-pill text-ink'
                                 }`}
                               >
                                 {formatted.label}
@@ -337,7 +337,7 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
       ) : (
         <div className="space-y-2">
           {bikeStations.length === 0 && !loading ? (
-            <p className="text-[13px] text-[#6b6a72] py-6 text-center">
+            <p className="text-[13px] text-muted py-6 text-center">
               附近 600m 內查無 YouBike 2.0 站點
             </p>
           ) : (
@@ -348,34 +348,34 @@ export function NearbyView({ initialCenter, onSelectRoute }: NearbyViewProps) {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-[15px] font-medium text-[#17161a] truncate">
+                    <p className="text-[15px] font-medium text-ink truncate">
                       {st.StationName.Zh_tw.replace(/^YouBike2\.0_/, '')}
                     </p>
-                    <span className="font-mono-label text-[11px] text-[#6b6a72] shrink-0">
+                    <span className="font-mono-label text-[11px] text-muted shrink-0">
                       {st.distanceMeters}m
                     </span>
                   </div>
                   {st.StationAddress?.Zh_tw && (
-                    <p className="text-[12px] text-[#6b6a72] truncate mt-0.5">
+                    <p className="text-[12px] text-muted truncate mt-0.5">
                       {st.StationAddress.Zh_tw}
                     </p>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="text-center px-2.5 py-1 rounded-lg bg-[#f5f4f2] border border-[#e3e1dd]">
-                    <span className="block text-[10px] text-[#6b6a72]">可借</span>
+                  <div className="text-center px-2.5 py-1 rounded-lg bg-ground border border-hairline">
+                    <span className="block text-[10px] text-muted">可借</span>
                     <span
                       className={`font-mono-label text-[15px] font-bold ${
-                        st.AvailableRentBikes > 0 ? 'text-[#8a2233]' : 'text-[#6b6a72]'
+                        st.AvailableRentBikes > 0 ? 'text-oxblood' : 'text-muted'
                       }`}
                     >
                       {st.AvailableRentBikes}
                     </span>
                   </div>
-                  <div className="text-center px-2.5 py-1 rounded-lg bg-[#f5f4f2] border border-[#e3e1dd]">
-                    <span className="block text-[10px] text-[#6b6a72]">可還</span>
-                    <span className="font-mono-label text-[15px] font-bold text-[#17161a]">
+                  <div className="text-center px-2.5 py-1 rounded-lg bg-ground border border-hairline">
+                    <span className="block text-[10px] text-muted">可還</span>
+                    <span className="font-mono-label text-[15px] font-bold text-ink">
                       {st.AvailableReturnBikes}
                     </span>
                   </div>

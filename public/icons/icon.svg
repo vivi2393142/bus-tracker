@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#f5f4f2" />
-  <rect x="128" y="112" width="256" height="264" rx="40" stroke="#17161a" stroke-width="24" fill="#ffffff" />
-  <line x1="128" y1="264" x2="384" y2="264" stroke="#e3e1dd" stroke-width="16" />
-  <rect x="164" y="148" width="184" height="84" rx="12" fill="#f5f4f2" stroke="#17161a" stroke-width="12" />
-  <circle cx="184" cy="320" r="18" fill="#8a2233" />
-  <circle cx="328" cy="320" r="18" fill="#17161a" />
-  <line x1="176" y1="376" x2="176" y2="404" stroke="#17161a" stroke-width="24" stroke-linecap="round" />
-  <line x1="336" y1="376" x2="336" y2="404" stroke="#17161a" stroke-width="24" stroke-linecap="round" />
+  <rect width="512" height="512" rx="112" fill="#17161a" />
+  <rect x="147" y="123" width="218" height="246" rx="34" stroke="#f5f4f2" stroke-width="22" />
+  <rect x="174" y="154" width="164" height="96" rx="14" fill="#25252b" />
+  <line x1="156" y1="275" x2="356" y2="275" stroke="#f5f4f2" stroke-width="14" />
+  <circle cx="196" cy="320" r="17" fill="#c94156" />
+  <circle cx="316" cy="320" r="17" fill="#f5f4f2" />
+  <line x1="180" y1="372" x2="180" y2="404" stroke="#f5f4f2" stroke-width="24" stroke-linecap="round" />
+  <line x1="332" y1="372" x2="332" y2="404" stroke="#f5f4f2" stroke-width="24" stroke-linecap="round" />
 </svg>

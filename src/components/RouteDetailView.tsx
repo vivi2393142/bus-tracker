@@ -175,15 +175,15 @@ export function RouteDetailView({
   }, [groups, route.City, route.RouteUID, currentDirectionObj?.Direction, selectedDir]);
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#f5f4f2] flex flex-col">
+    <div className="fixed inset-0 z-40 bg-ground flex flex-col">
       {/* Header */}
-      <header className="pt-safe px-5 pb-3 bg-[#f5f4f2]/95 backdrop-blur-sm border-b border-[#e3e1dd] sticky top-0 z-20">
+      <header className="pt-safe px-5 pb-3 bg-ground/95 backdrop-blur-sm border-b border-hairline sticky top-0 z-20">
         <div className="max-w-md mx-auto">
           <div className="flex items-center justify-between mb-2">
             <button
               type="button"
               onClick={onBack}
-              className="flex items-center gap-1 text-[13px] text-[#6b6a72] -ml-1.5 px-1.5 py-1 rounded-lg active:bg-[#ededeb]"
+              className="flex items-center gap-1 text-[13px] text-muted -ml-1.5 px-1.5 py-1 rounded-lg active:bg-neutral-pill"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>返回</span>
@@ -191,7 +191,7 @@ export function RouteDetailView({
 
             <div className="flex items-center gap-2">
               {lastUpdated && (
-                <span className="font-mono-label text-[11px] text-[#6b6a72]">
+                <span className="font-mono-label text-[11px] text-muted">
                   {lastUpdated}
                 </span>
               )}
@@ -199,7 +199,7 @@ export function RouteDetailView({
                 type="button"
                 onClick={() => void refreshLiveOnly()}
                 disabled={refreshing}
-                className="p-1.5 rounded-lg text-[#17161a] active:bg-[#ededeb] disabled:opacity-40"
+                className="p-1.5 rounded-lg text-ink active:bg-neutral-pill disabled:opacity-40"
                 aria-label="重新整理"
               >
                 <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -208,14 +208,14 @@ export function RouteDetailView({
           </div>
 
           <div className="flex items-baseline gap-2.5">
-            <h1 className="font-serif-display text-[30px] font-medium text-[#17161a] leading-none">
+            <h1 className="font-serif-display text-[30px] font-medium text-ink leading-none">
               {route.RouteName.Zh_tw}
             </h1>
-            <span className="font-mono-label text-[11px] text-[#6b6a72] uppercase">
+            <span className="font-mono-label text-[11px] text-muted uppercase">
               {CITY_LABELS[route.City]}
             </span>
             {isCircularRoute && (
-              <span className="font-mono-label text-[10px] uppercase tracking-[0.08em] text-[#8a2233] border border-[#8a2233]/30 px-1.5 py-0.5 rounded">
+              <span className="font-mono-label text-[10px] uppercase tracking-[0.08em] text-oxblood border border-oxblood/30 px-1.5 py-0.5 rounded">
                 環狀線修正
               </span>
             )}
@@ -233,8 +233,8 @@ export function RouteDetailView({
                     onClick={() => setSelectedDir(dirObj.Direction)}
                     className={`pb-2 text-[14px] font-medium border-b-2 transition-colors truncate max-w-[48%] ${
                       isSelected
-                        ? 'border-[#8a2233] text-[#17161a]'
-                        : 'border-transparent text-[#6b6a72]'
+                        ? 'border-oxblood text-ink'
+                        : 'border-transparent text-muted'
                     }`}
                   >
                     {getDirectionLabel(dirObj)}
@@ -250,21 +250,21 @@ export function RouteDetailView({
       <main className="flex-1 overflow-y-auto px-5 py-4 pb-12">
         <div className="max-w-md mx-auto">
           {error && (
-            <div className="card-embedded rounded-xl p-4 mb-4 text-[13px] text-[#8a2233]">
+            <div className="card-embedded rounded-xl p-4 mb-4 text-[13px] text-oxblood">
               {error}
             </div>
           )}
 
           {loading ? (
-            <p className="font-mono-label text-[12px] text-[#6b6a72] py-12 text-center">
+            <p className="font-mono-label text-[12px] text-muted py-12 text-center">
               LOADING ROUTE TIMELINE...
             </p>
           ) : stops.length === 0 ? (
-            <p className="text-[14px] text-[#6b6a72] py-12 text-center">
+            <p className="text-[14px] text-muted py-12 text-center">
               查無此路線站序資料
             </p>
           ) : (
-            <div className="card-embedded rounded-xl divide-y divide-[#e3e1dd]">
+            <div className="card-embedded rounded-xl divide-y divide-hairline">
               {stops.map((stop, idx) => {
                 const eta = etaByStopUid.get(stop.StopUID);
                 const nearBus = nearByStopUid.get(stop.StopUID);
@@ -288,17 +288,17 @@ export function RouteDetailView({
                     key={`${stop.StopUID}-${stop.StopSequence}`}
                     type="button"
                     onClick={() => setActiveStop(stop)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-[#f5f4f2] transition-colors"
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-ground transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {/* ETA Pill */}
                       <span
                         className={`font-mono-label w-20 shrink-0 text-center py-1 rounded-lg text-[12px] font-bold ${
                           formatted.isUrgent
-                            ? 'bg-[#8a2233] text-[#ffffff]'
+                            ? 'bg-oxblood text-white'
                             : formatted.isDepartingSoon
-                              ? 'bg-[#ffffff] text-[#8a2233] border border-[#8a2233]/30'
-                              : 'bg-[#ededeb] text-[#17161a]'
+                              ? 'bg-surface text-oxblood border border-oxblood/30'
+                              : 'bg-neutral-pill text-ink'
                         }`}
                       >
                         {formatted.label}
@@ -306,15 +306,15 @@ export function RouteDetailView({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[15px] font-medium text-[#17161a] truncate">
+                          <span className="text-[15px] font-medium text-ink truncate">
                             {stop.StopName.Zh_tw}
                           </span>
                           {isSaved && (
-                            <Bookmark className="w-3.5 h-3.5 text-[#8a2233] fill-[#8a2233] shrink-0" />
+                            <Bookmark className="w-3.5 h-3.5 text-oxblood fill-oxblood shrink-0" />
                           )}
                         </div>
                         {formatted.plateNumb && (
-                          <span className="font-mono-label text-[11px] text-[#6b6a72] block mt-0.5">
+                          <span className="font-mono-label text-[11px] text-muted block mt-0.5">
                             {formatted.plateNumb}
                             {nearBus ? (nearBus.A2EventType === 1 ? ' · 進站中' : ' · 離站') : ''}
                           </span>
@@ -322,7 +322,7 @@ export function RouteDetailView({
                       </div>
                     </div>
 
-                    <span className="font-mono-label text-[11px] text-[#6b6a72] shrink-0">
+                    <span className="font-mono-label text-[11px] text-muted shrink-0">
                       {String(stop.StopSequence).padStart(2, '0')}
                     </span>
                   </button>

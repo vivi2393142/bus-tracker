@@ -114,22 +114,22 @@ export function GroupManagerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#f5f4f2] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-ground flex flex-col">
       {/* Header */}
-      <header className="pt-safe px-5 pb-3 border-b border-[#e3e1dd] bg-[#f5f4f2] sticky top-0 z-10">
+      <header className="pt-safe px-5 pb-3 border-b border-hairline bg-ground sticky top-0 z-10">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div>
-            <span className="font-mono-label text-[10px] uppercase tracking-[0.12em] text-[#8a2233]">
+            <span className="font-mono-label text-[10px] uppercase tracking-[0.12em] text-oxblood">
               GROUP &amp; BACKUP
             </span>
-            <h2 className="font-serif-display text-[26px] font-medium text-[#17161a]">
+            <h2 className="font-serif-display text-[26px] font-medium text-ink">
               管理分群與排序
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 -mr-2 rounded-lg text-[#17161a] active:bg-[#ededeb]"
+            className="p-2 -mr-2 rounded-lg text-ink active:bg-neutral-pill"
             aria-label="完成"
           >
             <X className="w-5 h-5" />
@@ -148,12 +148,12 @@ export function GroupManagerModal({
               onChange={(e) => setNewGroupName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddGroup()}
               placeholder="新增分群（如：公司到球場、嘉義車站）"
-              className="flex-1 card-embedded rounded-lg px-3.5 py-2.5 text-[14px] text-[#17161a] placeholder:text-[#6b6a72] focus:outline-none"
+              className="flex-1 card-embedded rounded-lg px-3.5 py-2.5 text-[14px] text-ink placeholder:text-muted focus:outline-none"
             />
             <button
               type="button"
               onClick={handleAddGroup}
-              className="px-4 py-2.5 rounded-lg bg-[#8a2233] text-[#ffffff] text-[13px] font-medium flex items-center gap-1 shrink-0 active:opacity-90"
+              className="px-4 py-2.5 rounded-lg bg-oxblood text-white text-[13px] font-medium flex items-center gap-1 shrink-0 active:opacity-90"
             >
               <Plus className="w-4 h-4" />
               <span>新增</span>
@@ -177,12 +177,12 @@ export function GroupManagerModal({
                           onChange={(e) => setEditingName(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && handleCommitRename(group.id)}
                           autoFocus
-                          className="flex-1 border border-[#8a2233] rounded-md px-2.5 py-1 text-[14px] focus:outline-none"
+                          className="flex-1 border border-oxblood rounded-md px-2.5 py-1 text-[14px] focus:outline-none"
                         />
                         <button
                           type="button"
                           onClick={() => handleCommitRename(group.id)}
-                          className="p-1.5 rounded-md bg-[#8a2233] text-[#ffffff]"
+                          className="p-1.5 rounded-md bg-oxblood text-white"
                         >
                           <Check className="w-4 h-4" />
                         </button>
@@ -194,10 +194,10 @@ export function GroupManagerModal({
                         className="flex-1 text-left min-w-0"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="text-[15px] font-medium text-[#17161a] truncate">
+                          <span className="text-[15px] font-medium text-ink truncate">
                             {group.name}
                           </span>
-                          <span className="font-mono-label text-[11px] text-[#6b6a72]">
+                          <span className="font-mono-label text-[11px] text-muted">
                             {group.items.length} 站
                           </span>
                         </div>
@@ -210,11 +210,11 @@ export function GroupManagerModal({
                         <button
                           type="button"
                           onClick={() => void handleCopyQuickUrl(group.id)}
-                          className="p-1.5 rounded-md text-[#6b6a72] active:bg-[#f5f4f2]"
+                          className="p-1.5 rounded-md text-muted active:bg-ground"
                           title="複製桌面直達連結 (?group=...)"
                         >
                           {copiedId === group.id ? (
-                            <Check className="w-3.5 h-3.5 text-[#8a2233]" />
+                            <Check className="w-3.5 h-3.5 text-oxblood" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -225,7 +225,7 @@ export function GroupManagerModal({
                             setEditingGroupId(group.id);
                             setEditingName(group.name);
                           }}
-                          className="p-1.5 rounded-md text-[#6b6a72] active:bg-[#f5f4f2]"
+                          className="p-1.5 rounded-md text-muted active:bg-ground"
                           title="重新命名"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -234,7 +234,7 @@ export function GroupManagerModal({
                           type="button"
                           disabled={gIdx === 0}
                           onClick={() => onSaveGroups(moveItem(groups, gIdx, -1))}
-                          className="p-1.5 rounded-md text-[#6b6a72] disabled:opacity-25 active:bg-[#f5f4f2]"
+                          className="p-1.5 rounded-md text-muted disabled:opacity-25 active:bg-ground"
                           title="上移分群"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -243,7 +243,7 @@ export function GroupManagerModal({
                           type="button"
                           disabled={gIdx === groups.length - 1}
                           onClick={() => onSaveGroups(moveItem(groups, gIdx, 1))}
-                          className="p-1.5 rounded-md text-[#6b6a72] disabled:opacity-25 active:bg-[#f5f4f2]"
+                          className="p-1.5 rounded-md text-muted disabled:opacity-25 active:bg-ground"
                           title="下移分群"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -252,7 +252,7 @@ export function GroupManagerModal({
                           <button
                             type="button"
                             onClick={() => handleDeleteGroup(group.id)}
-                            className="p-1.5 rounded-md text-[#8a2233] active:bg-[#f5f4f2]"
+                            className="p-1.5 rounded-md text-oxblood active:bg-ground"
                             title="刪除分群"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -264,9 +264,9 @@ export function GroupManagerModal({
 
                   {/* 展開分群內站牌排序 */}
                   {isExpanded && (
-                    <div className="border-t border-[#e3e1dd] bg-[#f5f4f2]/50 divide-y divide-[#e3e1dd]">
+                    <div className="border-t border-hairline bg-ground/50 divide-y divide-hairline">
                       {group.items.length === 0 ? (
-                        <p className="px-4 py-3 text-[12px] text-[#6b6a72]">
+                        <p className="px-4 py-3 text-[12px] text-muted">
                           此分群尚無站牌。
                         </p>
                       ) : (
@@ -276,11 +276,11 @@ export function GroupManagerModal({
                             className="px-4 py-2.5 flex items-center justify-between gap-2"
                           >
                             <div className="min-w-0">
-                              <span className="font-mono-label text-[13px] font-bold text-[#17161a] mr-2">
+                              <span className="font-mono-label text-[13px] font-bold text-ink mr-2">
                                 {item.routeName}
                               </span>
-                              <span className="text-[13px] text-[#17161a]">{item.stopName}</span>
-                              <span className="text-[11px] text-[#6b6a72] ml-1.5">
+                              <span className="text-[13px] text-ink">{item.stopName}</span>
+                              <span className="text-[11px] text-muted ml-1.5">
                                 ({item.directionLabel})
                               </span>
                             </div>
@@ -298,7 +298,7 @@ export function GroupManagerModal({
                                     )
                                   )
                                 }
-                                className="p-1 text-[#6b6a72] disabled:opacity-25"
+                                className="p-1 text-muted disabled:opacity-25"
                               >
                                 <ArrowUp className="w-3.5 h-3.5" />
                               </button>
@@ -314,7 +314,7 @@ export function GroupManagerModal({
                                     )
                                   )
                                 }
-                                className="p-1 text-[#6b6a72] disabled:opacity-25"
+                                className="p-1 text-muted disabled:opacity-25"
                               >
                                 <ArrowDown className="w-3.5 h-3.5" />
                               </button>
@@ -332,7 +332,7 @@ export function GroupManagerModal({
                                     )
                                   )
                                 }
-                                className="p-1 text-[#8a2233]"
+                                className="p-1 text-oxblood"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -349,20 +349,20 @@ export function GroupManagerModal({
 
           {/* 備份與還原 */}
           <div className="card-embedded rounded-xl p-4">
-            <span className="font-mono-label text-[10px] uppercase tracking-[0.1em] text-[#8a2233] block mb-1">
+            <span className="font-mono-label text-[10px] uppercase tracking-[0.1em] text-oxblood block mb-1">
               BACKUP &amp; RESTORE
             </span>
-            <p className="text-[13px] text-[#6b6a72] mb-3">
+            <p className="text-[13px] text-muted mb-3">
               所有分群皆儲存在手機本地 IndexedDB，建議定期匯出 JSON 備份。
             </p>
             {importError && (
-              <p className="text-[12px] text-[#8a2233] mb-2">{importError}</p>
+              <p className="text-[12px] text-oxblood mb-2">{importError}</p>
             )}
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="flex-1 py-2 rounded-lg bg-[#f5f4f2] border border-[#e3e1dd] text-[13px] font-medium text-[#17161a] flex items-center justify-center gap-1.5"
+                className="flex-1 py-2 rounded-lg bg-ground border border-hairline text-[13px] font-medium text-ink flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" />
                 <span>匯出 JSON</span>
@@ -370,7 +370,7 @@ export function GroupManagerModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex-1 py-2 rounded-lg bg-[#f5f4f2] border border-[#e3e1dd] text-[13px] font-medium text-[#17161a] flex items-center justify-center gap-1.5"
+                className="flex-1 py-2 rounded-lg bg-ground border border-hairline text-[13px] font-medium text-ink flex items-center justify-center gap-1.5"
               >
                 <Upload className="w-4 h-4" />
                 <span>匯入還原</span>

@@ -57,13 +57,13 @@ export function BusKeyboard({
   onSwitchToSystemKeyboard,
 }: BusKeyboardProps) {
   return (
-    <div className="bg-[#f5f4f2] border-t border-[#e3e1dd] pb-safe select-none">
+    <div className="bg-ground border-t border-hairline pb-safe select-none">
       {/* 常用路線快選橫列 */}
-      <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-[#e3e1dd] no-scrollbar">
+      <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-hairline no-scrollbar">
         <button
           type="button"
           onClick={onSwitchToSystemKeyboard}
-          className="shrink-0 px-2.5 py-1 rounded-md bg-[#ffffff] border border-[#e3e1dd] text-[12px] text-[#8a2233] font-medium flex items-center gap-1 active:bg-[#ededeb]"
+          className="shrink-0 px-2.5 py-1 rounded-md bg-surface border border-hairline text-[12px] text-oxblood font-medium flex items-center gap-1 active:bg-neutral-pill"
           title="切換系統鍵盤輸入中文站名"
         >
           <Keyboard className="w-3.5 h-3.5" />
@@ -75,7 +75,7 @@ export function BusKeyboard({
             key={chip}
             type="button"
             onClick={() => onAppend(chip)}
-            className="shrink-0 px-2.5 py-1 rounded-md bg-[#ffffff] border border-[#e3e1dd] text-[13px] font-medium text-[#17161a] active:bg-[#ededeb]"
+            className="shrink-0 px-2.5 py-1 rounded-md bg-surface border border-hairline text-[13px] font-medium text-ink active:bg-neutral-pill"
           >
             {chip}
           </button>
@@ -92,7 +92,7 @@ export function BusKeyboard({
                 type="button"
                 onClick={onBackspace}
                 onDoubleClick={onClear}
-                className="h-12 rounded-lg bg-[#e3e1dd]/70 flex items-center justify-center text-[#17161a] active:bg-[#d5d2cd] transition-colors"
+                className="h-12 rounded-lg bg-hairline/70 flex items-center justify-center text-ink active:bg-hairline transition-colors"
                 aria-label="倒退刪除"
               >
                 <Delete className="w-5 h-5" />
@@ -106,7 +106,7 @@ export function BusKeyboard({
               key={key.label}
               type="button"
               onClick={() => key.value && onAppend(key.value)}
-              className="h-12 rounded-lg card-embedded flex items-center justify-center gap-1.5 text-[#17161a] active:bg-[#ededeb] transition-colors"
+              className="h-12 rounded-lg card-embedded flex items-center justify-center gap-1.5 text-ink active:bg-neutral-pill transition-colors"
             >
               {key.dotColor && (
                 <span
