@@ -16,6 +16,7 @@ import {
 } from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
 import { usePullToRefresh } from './lib/usePullToRefresh';
+import { useHorizontalSwipe } from './lib/useHorizontalSwipe';
 import { SearchOverlay } from './components/SearchOverlay';
 import { RouteDetailView } from './components/RouteDetailView';
 import { GroupManagerModal } from './components/GroupManagerModal';
@@ -164,6 +165,19 @@ export default function App() {
   const { pullDistance, isRefreshing: ptrRefreshing, bind: ptrBind } =
     usePullToRefresh(refreshActiveGroupEtas);
 
+  const switchGroupBy = (delta: 1 | -1) => {
+    if (groups.length < 2) return;
+    const curIdx = groups.findIndex((g) => g.id === activeGroup?.id);
+    if (curIdx === -1) return;
+    const nextIdx = (curIdx + delta + groups.length) % groups.length;
+    setActiveGroupId(groups[nextIdx].id);
+  };
+
+  const groupSwipeBind = useHorizontalSwipe(
+    () => switchGroupBy(1),
+    () => switchGroupBy(-1)
+  );
+
   const handleToggleFavorite = (
     groupId: string,
     city: TdxCityScope,
@@ -288,7 +302,19 @@ export default function App() {
 
       {/* Main Content */}
       <main
-        {...(activeTab === 'favorites' ? ptrBind : {})}
+        {...(activeTab === 'favorites'
+          ? {
+              onTouchStart: (e: React.TouchEvent) => {
+                ptrBind.onTouchStart(e);
+                groupSwipeBind.onTouchStart(e);
+              },
+              onTouchMove: ptrBind.onTouchMove,
+              onTouchEnd: (e: React.TouchEvent) => {
+                void ptrBind.onTouchEnd();
+                groupSwipeBind.onTouchEnd(e);
+              },
+            }
+          : {})}
         className="flex-1 px-5 py-4 pb-28 max-w-md w-full mx-auto"
       >
         {activeTab === 'favorites' && (pullDistance > 10 || ptrRefreshing) && (
@@ -479,7 +505,7 @@ export default function App() {
           initialDirection={selectedRoute.direction}
           groups={groups}
           onToggleFavorite={handleToggleFavorite}
-          onSelectOtherRoute={(city, routeUID, routeName) =>
+          onSelectOtherRoute={(city, routeUID, routeName, direction) =>
             setSelectedRoute({
               route: {
                 RouteUID: routeUID,
@@ -489,6 +515,7 @@ export default function App() {
                 DepartureStopNameZh: '',
                 DestinationStopNameZh: '',
               },
+              direction,
             })
           }
           onJumpToNearby={(lat, lon, stopName) => {

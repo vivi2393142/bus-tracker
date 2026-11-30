@@ -9,7 +9,11 @@ import {
   TrainFront,
 } from 'lucide-react';
 import type { MaaSRoutePlan, MaaSSection } from '../types/tdx';
-import { fetchMaaSRouting, resolveLocationInput } from '../lib/tdxClient';
+import {
+  fetchMaaSRouting,
+  resolveLocationInput,
+  searchPlacesAndStops,
+} from '../lib/tdxClient';
 
 interface RoutePlannerViewProps {
   initialGmapUrl?: string | null;
@@ -73,9 +77,16 @@ function renderSectionBadge(section: MaaSSection, idx: number) {
 
 export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
   const [origin, setOrigin] = useState<PointState | null>(null);
+  const [originInput, setOriginInput] = useState('');
+  const [editingOrigin, setEditingOrigin] = useState(false);
   const [destInput, setDestInput] = useState(initialGmapUrl ?? '');
   const [destPoint, setDestPoint] = useState<PointState | null>(null);
   const [busOnly, setBusOnly] = useState(false);
+
+  const [suggestions, setSuggestions] = useState<
+    Array<{ name: string; subtitle: string; lat: number; lng: number }>
+  >([]);
+  const [suggestTarget, setSuggestTarget] = useState<'origin' | 'dest'>('dest');
 
   const [plans, setPlans] = useState<MaaSRoutePlan[]>([]);
   const [loading, setLoading] = useState(false);
@@ -115,13 +126,64 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
     void detectOrigin();
   }, [detectOrigin]);
 
-  const runPlanning = useCallback(
-    async (rawDest: string, onlyBus = busOnly) => {
-      if (!rawDest.trim()) return;
+  const runPlanningWithPoints = useCallback(
+    async (orig: PointState, dest: PointState, onlyBus = busOnly) => {
       setLoading(true);
       setError(null);
+      setSuggestions([]);
       try {
-        const resolvedDest = await resolveLocationInput(rawDest);
+        const result = await fetchMaaSRouting({
+          originLat: orig.lat,
+          originLng: orig.lng,
+          destLat: dest.lat,
+          destLng: dest.lng,
+          busOnly: onlyBus,
+        });
+        setPlans(result);
+        setExpandedIdx(0);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '路線規劃失敗');
+        setPlans([]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [busOnly]
+  );
+
+  const runPlanning = useCallback(
+    async (rawDest: string, onlyBus = busOnly) => {
+      const trimmed = rawDest.trim();
+      if (!trimmed) return;
+      setLoading(true);
+      setError(null);
+      setSuggestions([]);
+
+      const isLinkOrCoord =
+        /https?:\/\//i.test(trimmed) ||
+        /^-?\d+(?:\.\d+)?\s*[,，\s]\s*-?\d+(?:\.\d+)?$/.test(trimmed);
+
+      try {
+        if (!isLinkOrCoord) {
+          // 直接輸入站名或地標關鍵字時，搜尋候選站牌與地點
+          const found = await searchPlacesAndStops(trimmed);
+          if (found.length === 0) {
+            throw new Error(`找不到「${trimmed}」，可改貼 Google Maps 連結或完整站名`);
+          }
+          if (found.length === 1) {
+            const destPt = { lat: found[0].lat, lng: found[0].lng, label: found[0].name };
+            setDestPoint(destPt);
+            const activeOrigin = origin ?? (await detectOrigin());
+            await runPlanningWithPoints(activeOrigin, destPt, onlyBus);
+            return;
+          }
+          setSuggestTarget('dest');
+          setSuggestions(found);
+          setLoading(false);
+          return;
+        }
+
+        const resolvedDest = await resolveLocationInput(trimmed);
         let activeOrigin: PointState;
         if (resolvedDest.origin) {
           activeOrigin = {
@@ -134,29 +196,20 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
           activeOrigin = origin ?? (await detectOrigin());
         }
 
-        setDestPoint({
+        const destPt = {
           lat: resolvedDest.lat,
           lng: resolvedDest.lng,
           label: resolvedDest.name,
-        });
-
-        const result = await fetchMaaSRouting({
-          originLat: activeOrigin.lat,
-          originLng: activeOrigin.lng,
-          destLat: resolvedDest.lat,
-          destLng: resolvedDest.lng,
-          busOnly: onlyBus,
-        });
-        setPlans(result);
-        setExpandedIdx(0);
+        };
+        setDestPoint(destPt);
+        await runPlanningWithPoints(activeOrigin, destPt, onlyBus);
       } catch (err) {
         setError(err instanceof Error ? err.message : '路線規劃失敗');
         setPlans([]);
-      } finally {
         setLoading(false);
       }
     },
-    [busOnly, detectOrigin, origin]
+    [busOnly, detectOrigin, origin, runPlanningWithPoints]
   );
 
   // 若透過 /?gmap=<url> 或 /route?gmap=<url> 帶入，自動執行規劃
@@ -185,17 +238,61 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
       <div className="card-embedded rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <span className="font-mono-label text-[10px] uppercase tracking-[0.12em] text-oxblood font-bold">
-            GOOGLE MAPS → TDX ROUTING
+            ROUTE PLANNER
           </span>
-          <button
-            type="button"
-            onClick={() => void detectOrigin()}
-            className="text-[12px] text-muted flex items-center gap-1 active:text-ink"
-          >
-            <LocateFixed className="w-3.5 h-3.5 text-oxblood" />
-            <span>{origin ? origin.label : '定位中...'}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void detectOrigin()}
+              className="text-[12px] text-muted flex items-center gap-1 active:text-ink"
+            >
+              <LocateFixed className="w-3.5 h-3.5 text-oxblood" />
+              <span className="truncate max-w-[140px]">
+                {origin ? origin.label : '定位中...'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingOrigin((p) => !p)}
+              className="text-[11px] text-oxblood underline underline-offset-2"
+            >
+              {editingOrigin ? '用GPS' : '改起點'}
+            </button>
+          </div>
         </div>
+
+        {editingOrigin && (
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={originInput}
+              onChange={(e) => setOriginInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && originInput.trim()) {
+                  void searchPlacesAndStops(originInput).then((list) => {
+                    setSuggestTarget('origin');
+                    setSuggestions(list);
+                  });
+                }
+              }}
+              placeholder="輸入起點站名或地標（如：台北車站）"
+              className="flex-1 rounded-lg border border-hairline bg-ground px-3 py-2 text-[13px] text-ink placeholder:text-muted focus:outline-none focus:border-oxblood"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!originInput.trim()) return;
+                void searchPlacesAndStops(originInput).then((list) => {
+                  setSuggestTarget('origin');
+                  setSuggestions(list);
+                });
+              }}
+              className="px-3 py-2 rounded-lg bg-ground border border-hairline text-[12px] font-medium text-ink shrink-0"
+            >
+              搜尋
+            </button>
+          </div>
+        )}
 
         <div className="space-y-2">
           <input
@@ -203,9 +300,38 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
             value={destInput}
             onChange={(e) => setDestInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void runPlanning(destInput)}
-            placeholder="貼上 Google Maps 分享連結或經緯度座標"
+            placeholder="輸入站名、地標或貼上 Google Maps 連結"
             className="w-full rounded-lg border border-hairline bg-ground px-3.5 py-2.5 text-[14px] text-ink placeholder:text-muted focus:outline-none focus:border-oxblood"
           />
+
+          {suggestions.length > 0 && (
+            <div className="rounded-lg border border-hairline bg-ground divide-y divide-hairline max-h-48 overflow-y-auto">
+              {suggestions.map((s, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    const pt = { lat: s.lat, lng: s.lng, label: s.name };
+                    setSuggestions([]);
+                    if (suggestTarget === 'origin') {
+                      setOrigin(pt);
+                      setOriginInput(s.name);
+                      setEditingOrigin(false);
+                      if (destPoint) void runPlanningWithPoints(pt, destPoint);
+                    } else {
+                      setDestPoint(pt);
+                      setDestInput(s.name);
+                      if (origin) void runPlanningWithPoints(origin, pt);
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-left active:bg-neutral-pill"
+                >
+                  <p className="text-[13px] font-medium text-ink truncate">{s.name}</p>
+                  <p className="text-[11px] text-muted truncate">{s.subtitle}</p>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex gap-2">
             <button

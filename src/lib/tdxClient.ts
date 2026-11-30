@@ -272,17 +272,117 @@ export async function fetchRouteSchedule(
 }
 
 /**
- * 查詢同一個站牌上的其他公車路線即時動態（站牌互動選單使用）。
+ * 查詢同一個站牌（依站名或 StopUID）上的所有公車路線即時動態。
  */
 export async function fetchStopOtherRoutes(
   city: TdxCityScope,
-  stopUID: string
-): Promise<BusEta[]> {
+  stopUID: string,
+  stopName?: string
+): Promise<Array<BusEta & { directionLabel?: string }>> {
   const scope = buildScopeSegment(city);
-  return fetchTdxJson<BusEta[]>(`basic/v2/Bus/EstimatedTimeOfArrival/${scope}`, {
-    $filter: `StopUID eq '${stopUID}'`,
-    $select: 'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
-  });
+  const filter = stopName
+    ? `StopName/Zh_tw eq '${stopName.replace(/'/g, "''")}'`
+    : `StopUID eq '${stopUID}'`;
+
+  const [etas, cityRoutes] = await Promise.all([
+    fetchTdxJson<BusEta[]>(`basic/v2/Bus/EstimatedTimeOfArrival/${scope}`, {
+      $filter: filter,
+      $select:
+        'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
+    }),
+    fetchCityRoutes(city).catch(() => [] as BusRouteStatic[]),
+  ]);
+
+  const routeMap = new Map(cityRoutes.map((r) => [r.RouteUID, r]));
+
+  // 依 (RouteUID, Direction) 去重，保留預估時間較快者
+  const dedup = new Map<string, BusEta & { directionLabel?: string }>();
+  for (const e of etas) {
+    const key = `${e.RouteUID}:${e.Direction}`;
+    const existing = dedup.get(key);
+    if (
+      !existing ||
+      (e.EstimateTime ?? Number.MAX_SAFE_INTEGER) <
+        (existing.EstimateTime ?? Number.MAX_SAFE_INTEGER)
+    ) {
+      const meta = routeMap.get(e.RouteUID);
+      const directionLabel =
+        e.Direction === 0 && meta?.DestinationStopNameZh
+          ? `往 ${meta.DestinationStopNameZh}`
+          : e.Direction === 1 && meta?.DepartureStopNameZh
+            ? `往 ${meta.DepartureStopNameZh}`
+            : e.Direction === 2
+              ? '循環線'
+              : undefined;
+      dedup.set(key, { ...e, directionLabel });
+    }
+  }
+
+  return Array.from(dedup.values()).sort(
+    (a, b) =>
+      (a.EstimateTime ?? Number.MAX_SAFE_INTEGER) -
+      (b.EstimateTime ?? Number.MAX_SAFE_INTEGER)
+  );
+}
+
+/**
+ * 搜尋公車站牌或台灣地標（供路線規劃直接輸入起訖點使用）。
+ */
+export async function searchPlacesAndStops(
+  query: string
+): Promise<Array<{ name: string; subtitle: string; lat: number; lng: number }>> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const safeQ = q.replace(/'/g, "''");
+  const [tpeStops, nomRes] = await Promise.all([
+    fetchTdxJson<
+      Array<{
+        StopName: { Zh_tw: string };
+        StopPosition: { PositionLat: number; PositionLon: number };
+        StopAddress?: string;
+      }>
+    >('basic/v2/Bus/Stop/City/Taipei', {
+      $filter: `contains(StopName/Zh_tw,'${safeQ}')`,
+      $select: 'StopName,StopPosition,StopAddress',
+      $top: '5',
+    }).catch(() => []),
+    fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=4&countrycodes=tw`,
+      { headers: { 'Accept-Language': 'zh-TW' } }
+    )
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => []) as Promise<
+      Array<{ display_name: string; lat: string; lon: string }>
+    >,
+  ]);
+
+  const seenNames = new Set<string>();
+  const results: Array<{ name: string; subtitle: string; lat: number; lng: number }> = [];
+
+  for (const s of tpeStops) {
+    const label = s.StopName.Zh_tw;
+    if (seenNames.has(label)) continue;
+    seenNames.add(label);
+    results.push({
+      name: `${label} (公車站)`,
+      subtitle: s.StopAddress ?? '台北市公車站牌',
+      lat: s.StopPosition.PositionLat,
+      lng: s.StopPosition.PositionLon,
+    });
+  }
+
+  for (const n of nomRes) {
+    const shortName = n.display_name.split(',')[0].trim();
+    results.push({
+      name: shortName,
+      subtitle: n.display_name,
+      lat: Number(n.lat),
+      lng: Number(n.lon),
+    });
+  }
+
+  return results.slice(0, 7);
 }
 
 /**

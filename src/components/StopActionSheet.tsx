@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Bike, Bookmark, Check, Bus, ExternalLink, MapPin, Navigation, X } from 'lucide-react';
-import type { BusEta, BusStopItem, FavoriteGroup, TdxCityScope } from '../types/tdx';
-import { fetchStopOtherRoutes } from '../lib/tdxClient';
-import { formatBusEta } from '../lib/etaFormatter';
+import type { BusStopItem, FavoriteGroup, TdxCityScope } from '../types/tdx';
 
 interface StopActionSheetProps {
   city: TdxCityScope;
@@ -13,7 +10,7 @@ interface StopActionSheetProps {
   stop: BusStopItem;
   groups: FavoriteGroup[];
   onToggleFavorite: (groupId: string) => void;
-  onSelectOtherRoute: (city: TdxCityScope, routeUID: string, routeName: string) => void;
+  onOpenStopRoutes: () => void;
   onJumpToNearby?: (lat: number, lon: number, stopName: string) => void;
   onFocusOnRouteMap?: (stopUID: string) => void;
   onClose: () => void;
@@ -28,32 +25,12 @@ export function StopActionSheet({
   stop,
   groups,
   onToggleFavorite,
-  onSelectOtherRoute,
+  onOpenStopRoutes,
   onJumpToNearby,
   onFocusOnRouteMap,
   onClose,
 }: StopActionSheetProps) {
-  const [showOtherRoutes, setShowOtherRoutes] = useState(false);
-  const [otherRoutes, setOtherRoutes] = useState<BusEta[]>([]);
-  const [loadingOther, setLoadingOther] = useState(false);
-
   const itemId = `${city}:${routeUID}:${direction}:${stop.StopUID}`;
-
-  useEffect(() => {
-    if (!showOtherRoutes) return;
-    setLoadingOther(true);
-    void fetchStopOtherRoutes(city, stop.StopUID)
-      .then((list) => {
-        const sorted = [...list].sort((a, b) => {
-          const ae = a.EstimateTime ?? Number.MAX_SAFE_INTEGER;
-          const be = b.EstimateTime ?? Number.MAX_SAFE_INTEGER;
-          return ae - be;
-        });
-        setOtherRoutes(sorted);
-      })
-      .catch(() => setOtherRoutes([]))
-      .finally(() => setLoadingOther(false));
-  }, [showOtherRoutes, city, stop.StopUID]);
 
   return (
     <div
@@ -116,63 +93,18 @@ export function StopActionSheet({
         <div className="space-y-2 border-t border-hairline pt-3">
           <button
             type="button"
-            onClick={() => setShowOtherRoutes((prev) => !prev)}
+            onClick={() => {
+              onClose();
+              onOpenStopRoutes();
+            }}
             className="w-full px-3.5 py-2.5 rounded-lg bg-ground flex items-center justify-between text-[14px] font-medium text-ink active:bg-neutral-pill"
           >
             <span className="flex items-center gap-2">
               <Bus className="w-4 h-4 text-oxblood" />
-              <span>本站牌其他公車路線</span>
+              <span>本站牌所有公車路線</span>
             </span>
-            <span className="font-mono-label text-[11px] text-muted">
-              {showOtherRoutes ? '收合' : '查詢'}
-            </span>
+            <span className="font-mono-label text-[11px] text-muted">查看</span>
           </button>
-
-          {showOtherRoutes && (
-            <div className="max-h-52 overflow-y-auto rounded-lg border border-hairline divide-y divide-hairline">
-              {loadingOther ? (
-                <p className="font-mono-label text-[11px] text-muted p-3 text-center">
-                  LOADING STOP ROUTES...
-                </p>
-              ) : otherRoutes.length === 0 ? (
-                <p className="text-[12px] text-muted p-3 text-center">
-                  目前查無其他公車動態
-                </p>
-              ) : (
-                otherRoutes.map((r) => {
-                  const formatted = formatBusEta({
-                    eta: r,
-                    direction: r.Direction,
-                    stopUID: r.StopUID,
-                  });
-                  return (
-                    <button
-                      key={`${r.RouteUID}-${r.Direction}`}
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onSelectOtherRoute(city, r.RouteUID, r.RouteName.Zh_tw);
-                      }}
-                      className="w-full px-3 py-2 flex items-center justify-between text-left active:bg-ground"
-                    >
-                      <span className="font-mono-label text-[14px] font-bold text-ink">
-                        {r.RouteName.Zh_tw}
-                      </span>
-                      <span
-                        className={`font-mono-label text-[12px] px-2 py-0.5 rounded ${
-                          formatted.isUrgent
-                            ? 'bg-oxblood text-white'
-                            : 'bg-neutral-pill text-ink'
-                        }`}
-                      >
-                        {formatted.label}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          )}
 
           {onJumpToNearby && (
             <button

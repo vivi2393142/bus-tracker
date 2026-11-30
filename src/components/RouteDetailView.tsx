@@ -29,7 +29,9 @@ import {
 } from '../lib/tdxClient';
 import { formatBusEta } from '../lib/etaFormatter';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
+import { useHorizontalSwipe } from '../lib/useHorizontalSwipe';
 import { StopActionSheet } from './StopActionSheet';
+import { StopRoutesView } from './StopRoutesView';
 import { ScheduleModal } from './ScheduleModal';
 import { RouteMapPanel } from './RouteMapPanel';
 
@@ -46,7 +48,12 @@ interface RouteDetailViewProps {
     directionLabel: string,
     stop: BusStopItem
   ) => void;
-  onSelectOtherRoute: (city: TdxCityScope, routeUID: string, routeName: string) => void;
+  onSelectOtherRoute: (
+    city: TdxCityScope,
+    routeUID: string,
+    routeName: string,
+    direction?: number
+  ) => void;
   onJumpToNearby?: (lat: number, lon: number, stopName: string) => void;
   onBack: () => void;
 }
@@ -73,6 +80,7 @@ export function RouteDetailView({
   const [error, setError] = useState<string | null>(null);
 
   const [activeStop, setActiveStop] = useState<BusStopItem | null>(null);
+  const [stopRoutesTarget, setStopRoutesTarget] = useState<BusStopItem | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [focusedStopUid, setFocusedStopUid] = useState<string | null>(null);
@@ -174,6 +182,22 @@ export function RouteDetailView({
 
   const { pullDistance, isRefreshing: ptrRefreshing, bind: ptrBind } =
     usePullToRefresh(refreshLiveOnly);
+
+  const switchDirectionBy = (delta: 1 | -1) => {
+    if (directions.length < 2) return;
+    const curIdx = directions.findIndex(
+      (d) => d.Direction === (currentDirectionObj?.Direction ?? selectedDir)
+    );
+    if (curIdx === -1) return;
+    const nextIdx = (curIdx + delta + directions.length) % directions.length;
+    didAutoScrollRef.current = false;
+    setSelectedDir(directions[nextIdx].Direction);
+  };
+
+  const swipeBind = useHorizontalSwipe(
+    () => switchDirectionBy(1),
+    () => switchDirectionBy(-1)
+  );
 
   const currentDirectionObj = useMemo(
     () => directions.find((d) => d.Direction === selectedDir) ?? directions[0],
@@ -401,10 +425,18 @@ export function RouteDetailView({
         />
       )}
 
-      {/* Stop Timeline List (with Pull-to-Refresh) */}
+      {/* Stop Timeline List (with Pull-to-Refresh + Horizontal Direction Swipe) */}
       <main
         ref={scrollContainerRef}
-        {...ptrBind}
+        onTouchStart={(e) => {
+          ptrBind.onTouchStart(e);
+          swipeBind.onTouchStart(e);
+        }}
+        onTouchMove={ptrBind.onTouchMove}
+        onTouchEnd={(e) => {
+          void ptrBind.onTouchEnd();
+          swipeBind.onTouchEnd(e);
+        }}
         className="flex-1 overflow-y-auto px-4 py-3 pb-16 relative"
       >
         {(pullDistance > 10 || ptrRefreshing) && (
@@ -472,9 +504,9 @@ export function RouteDetailView({
                       isNearest ? 'bg-oxblood/[0.05]' : ''
                     }`}
                   >
-                    {/* Left: ETA Pill + Stop Name (分隔線只畫在左側內容區，不切斷右側線軸) */}
+                    {/* Left: ETA Pill + Stop Name (分隔線縮短不靠近右側線軸) */}
                     <div
-                      className={`flex items-center gap-3 min-w-0 flex-1 py-3 ${
+                      className={`flex items-center gap-3 min-w-0 flex-1 py-3 mr-3 ${
                         !isLast ? 'border-b border-hairline' : ''
                       }`}
                     >
@@ -537,14 +569,14 @@ export function RouteDetailView({
                         }`}
                       />
 
-                      {/* 離站往下一站路上的公車標記 */}
+                      {/* 離站往下一站路上的公車標記（圓點精準置中於線軸） */}
                       {hasBusBetween && departingBus && (
-                        <div className="absolute right-2 -bottom-2.5 z-20 flex items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 rounded bg-ink text-ground font-mono-label text-[9px] font-bold shadow-sm whitespace-nowrap">
+                        <>
+                          <span className="absolute right-9 -bottom-2.5 z-20 px-1.5 py-0.5 rounded bg-ink text-ground font-mono-label text-[9px] font-bold shadow-sm whitespace-nowrap">
                             {departingBus.PlateNumb}
                           </span>
-                          <span className="w-2 h-2 rounded-full bg-oxblood ring-2 ring-surface" />
-                        </div>
+                          <span className="w-2.5 h-2.5 rounded-full bg-oxblood ring-2 ring-surface absolute left-1/2 -translate-x-1/2 -bottom-1.5 z-20" />
+                        </>
                       )}
                     </div>
                   </button>
@@ -589,13 +621,26 @@ export function RouteDetailView({
               activeStop
             )
           }
-          onSelectOtherRoute={onSelectOtherRoute}
+          onOpenStopRoutes={() => setStopRoutesTarget(activeStop)}
           onJumpToNearby={onJumpToNearby}
           onFocusOnRouteMap={(stopUID) => {
             setMapOpen(true);
             setFocusedStopUid(stopUID);
           }}
           onClose={() => setActiveStop(null)}
+        />
+      )}
+
+      {stopRoutesTarget && (
+        <StopRoutesView
+          city={routeMeta.City}
+          stopUID={stopRoutesTarget.StopUID}
+          stopName={stopRoutesTarget.StopName.Zh_tw}
+          onSelectRoute={(c, rUid, rName, dir) => {
+            setStopRoutesTarget(null);
+            onSelectOtherRoute(c, rUid, rName, dir);
+          }}
+          onBack={() => setStopRoutesTarget(null)}
         />
       )}
 
