@@ -356,11 +356,11 @@ export function RoutePlannerView({ initialGmapUrl }: RoutePlannerViewProps) {
         </div>
 
         {/* 運具模式切換 */}
-        <div className="flex items-center justify-between pt-2 border-t border-hairline">
-          <span className="text-[12px] text-muted truncate pr-2">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
+          <span className="text-[12px] text-muted leading-snug flex-1">
             {destPoint
               ? `${origin ? origin.label : '目前位置'} → ${destPoint.label}`
-              : '支援 Google Maps 地點或路線導航分享連結'}
+              : '支援站名搜尋或 Google Maps 連結'}
           </span>
           <button
             type="button"
