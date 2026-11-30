@@ -154,16 +154,42 @@ export default function App() {
     void refreshActiveGroupEtas();
   }, [refreshActiveGroupEtas]);
 
-  // 首頁收藏分群每 20 秒自動更新即時動態
+  // 僅在「收藏分頁實際處於最前景且無遮罩／子頁面」時，才每 20 秒自動更新
   useEffect(() => {
-    if (activeTab !== 'favorites') return;
+    const isHomeActive =
+      activeTab === 'favorites' &&
+      !selectedRoute &&
+      !searchOpen &&
+      !groupManagerOpen &&
+      !authRequired;
+
+    if (!isHomeActive) return;
+
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void refreshActiveGroupEtas();
       }
     }, 20_000);
-    return () => window.clearInterval(timer);
-  }, [activeTab, refreshActiveGroupEtas]);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshActiveGroupEtas();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [
+    activeTab,
+    selectedRoute,
+    searchOpen,
+    groupManagerOpen,
+    authRequired,
+    refreshActiveGroupEtas,
+  ]);
 
   const { pullDistance, isRefreshing: ptrRefreshing, bind: ptrBind } =
     usePullToRefresh(refreshActiveGroupEtas);
