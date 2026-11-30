@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bookmark, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bookmark,
+  Clock,
+  LocateFixed,
+  Map as MapIcon,
+  RefreshCw,
+} from 'lucide-react';
 import {
   CITY_LABELS,
+  type BusA1Position,
   type BusEta,
   type BusNearStop,
   type BusRouteStatic,
@@ -12,12 +20,18 @@ import {
   type TdxCityScope,
 } from '../types/tdx';
 import {
+  ensureRouteMeta,
+  fetchRouteBusPositions,
   fetchRouteLiveStatus,
   fetchRouteSchedule,
   fetchRouteStops,
+  haversineMeters,
 } from '../lib/tdxClient';
 import { formatBusEta } from '../lib/etaFormatter';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { StopActionSheet } from './StopActionSheet';
+import { ScheduleModal } from './ScheduleModal';
+import { RouteMapPanel } from './RouteMapPanel';
 
 interface RouteDetailViewProps {
   route: BusRouteStatic;
@@ -46,27 +60,52 @@ export function RouteDetailView({
   onJumpToNearby,
   onBack,
 }: RouteDetailViewProps) {
+  const [routeMeta, setRouteMeta] = useState<BusRouteStatic>(route);
   const [directions, setDirections] = useState<BusStopOfRoute[]>([]);
   const [selectedDir, setSelectedDir] = useState<number>(initialDirection);
   const [etas, setEtas] = useState<BusEta[]>([]);
   const [nearStops, setNearStops] = useState<BusNearStop[]>([]);
+  const [busPositions, setBusPositions] = useState<BusA1Position[]>([]);
   const [schedules, setSchedules] = useState<BusSchedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+
   const [activeStop, setActiveStop] = useState<BusStopItem | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [focusedStopUid, setFocusedStopUid] = useState<string | null>(null);
+
+  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
+  const [showJumpNearest, setShowJumpNearest] = useState(false);
+
+  const scrollContainerRef = useRef<HTMLElement>(null);
+  const nearestRowRef = useRef<HTMLButtonElement | null>(null);
+  const didAutoScrollRef = useRef(false);
+
+  // 取得使用者目前位置以標註「離你最近」站牌
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setUserLocation({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      () => {},
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 60_000 }
+    );
+  }, []);
 
   const loadStaticAndLive = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [stopDirs, scheds, live] = await Promise.all([
+      const [meta, stopDirs, scheds, live] = await Promise.all([
+        ensureRouteMeta(route),
         fetchRouteStops(route.City, route.RouteUID, route.RouteName.Zh_tw),
         fetchRouteSchedule(route.City, route.RouteUID, route.RouteName.Zh_tw),
         fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw),
       ]);
 
+      setRouteMeta(meta);
       setDirections(stopDirs);
       setSchedules(scheds);
       setEtas(live.etas);
@@ -85,29 +124,45 @@ export function RouteDetailView({
     } finally {
       setLoading(false);
     }
-  }, [route.City, route.RouteUID, route.RouteName.Zh_tw, selectedDir]);
+  }, [route, selectedDir]);
 
   const refreshLiveOnly = useCallback(async () => {
     setRefreshing(true);
     try {
-      const live = await fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw);
+      const [live, positions] = await Promise.all([
+        fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw),
+        mapOpen
+          ? fetchRouteBusPositions(route.City, route.RouteUID, route.RouteName.Zh_tw)
+          : Promise.resolve(null),
+      ]);
       setEtas(live.etas);
       setNearStops(live.nearStops);
+      if (positions) setBusPositions(positions);
+
       const now = new Date();
       setLastUpdated(
         `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
       );
     } catch {
-      // 背景自動刷新失敗時保留舊資料，不打斷閱讀
+      // 背景自動刷新失敗時保留舊資料
     } finally {
       setRefreshing(false);
     }
-  }, [route.City, route.RouteUID, route.RouteName.Zh_tw]);
+  }, [route.City, route.RouteUID, route.RouteName.Zh_tw, mapOpen]);
 
   useEffect(() => {
     void loadStaticAndLive();
   }, [loadStaticAndLive]);
 
+  // 開啟路線地圖時抓取即時車輛 GPS (A1)
+  useEffect(() => {
+    if (!mapOpen) return;
+    void fetchRouteBusPositions(route.City, route.RouteUID, route.RouteName.Zh_tw).then(
+      setBusPositions
+    );
+  }, [mapOpen, route.City, route.RouteUID, route.RouteName.Zh_tw]);
+
+  // 每 20 秒自動更新即時動態
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -116,6 +171,9 @@ export function RouteDetailView({
     }, 20_000);
     return () => window.clearInterval(timer);
   }, [refreshLiveOnly]);
+
+  const { pullDistance, isRefreshing: ptrRefreshing, bind: ptrBind } =
+    usePullToRefresh(refreshLiveOnly);
 
   const currentDirectionObj = useMemo(
     () => directions.find((d) => d.Direction === selectedDir) ?? directions[0],
@@ -126,18 +184,73 @@ export function RouteDetailView({
   const firstStop = stops[0];
   const lastStop = stops[stops.length - 1];
   const isCircularRoute =
-    Boolean(route.isCircular) ||
+    Boolean(routeMeta.isCircular) ||
     currentDirectionObj?.Direction === 2 ||
     (Boolean(firstStop && lastStop) &&
       firstStop.StopName.Zh_tw === lastStop.StopName.Zh_tw &&
       stops.length > 2);
 
+  // 優先使用 TDX 路線官方起訖站名（如「往 衡陽路」/「往 東湖」）
   const getDirectionLabel = (dirObj: BusStopOfRoute): string => {
-    const last = dirObj.Stops[dirObj.Stops.length - 1];
     if (dirObj.Direction === 2) return '循環線';
+    if (dirObj.Direction === 0 && routeMeta.DestinationStopNameZh) {
+      return `往 ${routeMeta.DestinationStopNameZh}`;
+    }
+    if (dirObj.Direction === 1 && routeMeta.DepartureStopNameZh) {
+      return `往 ${routeMeta.DepartureStopNameZh}`;
+    }
+    const last = dirObj.Stops[dirObj.Stops.length - 1];
     if (last?.StopName.Zh_tw) return `往 ${last.StopName.Zh_tw}`;
     return dirObj.Direction === 0 ? '去程' : '返程';
   };
+
+  // 計算離使用者最近的站牌
+  const nearestStopInfo = useMemo(() => {
+    if (!userLocation || stops.length === 0) return null;
+    let bestStop: BusStopItem | null = null;
+    let bestDist = Infinity;
+    for (const s of stops) {
+      const d = haversineMeters(
+        userLocation.lat,
+        userLocation.lon,
+        s.StopPosition.PositionLat,
+        s.StopPosition.PositionLon
+      );
+      if (d < bestDist) {
+        bestDist = d;
+        bestStop = s;
+      }
+    }
+    return bestStop ? { stopUID: bestStop.StopUID, distanceMeters: bestDist } : null;
+  }, [userLocation, stops]);
+
+  // 首次載入完成後自動捲動到離使用者最近的站牌
+  useEffect(() => {
+    if (!loading && nearestStopInfo && nearestRowRef.current && !didAutoScrollRef.current) {
+      didAutoScrollRef.current = true;
+      setTimeout(() => {
+        nearestRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 150);
+    }
+  }, [loading, nearestStopInfo]);
+
+  // 監測「離你最近」站牌是否在可視範圍內，若滑走就顯示跳轉按鈕
+  useEffect(() => {
+    const el = nearestRowRef.current;
+    const root = scrollContainerRef.current;
+    if (!el || !root || !nearestStopInfo) {
+      setShowJumpNearest(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowJumpNearest(!entry.isIntersecting);
+      },
+      { root, threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nearestStopInfo, stops]);
 
   const etaByStopUid = useMemo(() => {
     const map = new Map<string, BusEta>();
@@ -149,37 +262,44 @@ export function RouteDetailView({
     return map;
   }, [etas, currentDirectionObj?.Direction, selectedDir]);
 
-  const nearByStopUid = useMemo(() => {
-    const map = new Map<string, BusNearStop>();
+  const nearBusesByStopUid = useMemo(() => {
+    const map = new Map<string, BusNearStop[]>();
     for (const n of nearStops) {
       if (n.Direction === (currentDirectionObj?.Direction ?? selectedDir)) {
-        map.set(n.StopUID, n);
+        const list = map.get(n.StopUID) ?? [];
+        list.push(n);
+        map.set(n.StopUID, list);
       }
     }
     return map;
   }, [nearStops, currentDirectionObj?.Direction, selectedDir]);
 
-  // 收集目前所有已收藏在此路線上的站牌 ID，方便顯示書籤小圖示
   const savedStopUids = useMemo(() => {
     const set = new Set<string>();
     const dir = currentDirectionObj?.Direction ?? selectedDir;
     const prefix = `${route.City}:${route.RouteUID}:${dir}:`;
     for (const g of groups) {
       for (const item of g.items) {
-        if (item.id.startsWith(prefix)) {
-          set.add(item.stopUID);
-        }
+        if (item.id.startsWith(prefix)) set.add(item.stopUID);
       }
     }
     return set;
   }, [groups, route.City, route.RouteUID, currentDirectionObj?.Direction, selectedDir]);
 
+  const dirBuses = useMemo(
+    () =>
+      busPositions.filter(
+        (b) => b.Direction === (currentDirectionObj?.Direction ?? selectedDir)
+      ),
+    [busPositions, currentDirectionObj?.Direction, selectedDir]
+  );
+
   return (
     <div className="fixed inset-0 z-40 bg-ground flex flex-col">
       {/* Header */}
-      <header className="pt-safe px-5 pb-3 bg-ground/95 backdrop-blur-sm border-b border-hairline sticky top-0 z-20">
+      <header className="pt-safe px-5 pb-0 bg-ground/95 backdrop-blur-sm border-b border-hairline sticky top-0 z-20">
         <div className="max-w-md mx-auto">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-1.5">
             <button
               type="button"
               onClick={onBack}
@@ -189,12 +309,32 @@ export function RouteDetailView({
               <span>返回</span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {lastUpdated && (
-                <span className="font-mono-label text-[11px] text-muted">
+                <span className="font-mono-label text-[11px] text-muted mr-1">
                   {lastUpdated}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setMapOpen((p) => !p)}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  mapOpen ? 'bg-oxblood text-white' : 'text-ink active:bg-neutral-pill'
+                }`}
+                aria-label="路線地圖"
+                title="開啟路線動態地圖"
+              >
+                <MapIcon className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setScheduleOpen(true)}
+                className="p-1.5 rounded-lg text-ink active:bg-neutral-pill"
+                aria-label="時刻表"
+                title="時刻詳細資訊"
+              >
+                <Clock className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => void refreshLiveOnly()}
@@ -209,29 +349,33 @@ export function RouteDetailView({
 
           <div className="flex items-baseline gap-2.5">
             <h1 className="font-serif-display text-[30px] font-medium text-ink leading-none">
-              {route.RouteName.Zh_tw}
+              {routeMeta.RouteName.Zh_tw}
             </h1>
             <span className="font-mono-label text-[11px] text-muted uppercase">
-              {CITY_LABELS[route.City]}
+              {CITY_LABELS[routeMeta.City]}
             </span>
             {isCircularRoute && (
               <span className="font-mono-label text-[10px] uppercase tracking-[0.08em] text-oxblood border border-oxblood/30 px-1.5 py-0.5 rounded">
-                環狀線修正
+                環狀線
               </span>
             )}
           </div>
 
           {/* Direction Tabs */}
           {directions.length > 0 && (
-            <div className="flex gap-4 mt-3 border-b border-transparent">
+            <div className="flex gap-5 mt-3">
               {directions.map((dirObj) => {
-                const isSelected = dirObj.Direction === (currentDirectionObj?.Direction ?? selectedDir);
+                const isSelected =
+                  dirObj.Direction === (currentDirectionObj?.Direction ?? selectedDir);
                 return (
                   <button
                     key={dirObj.Direction}
                     type="button"
-                    onClick={() => setSelectedDir(dirObj.Direction)}
-                    className={`pb-2 text-[14px] font-medium border-b-2 transition-colors truncate max-w-[48%] ${
+                    onClick={() => {
+                      didAutoScrollRef.current = false;
+                      setSelectedDir(dirObj.Direction);
+                    }}
+                    className={`pb-2.5 text-[14px] font-medium border-b-2 transition-colors truncate max-w-[48%] ${
                       isSelected
                         ? 'border-oxblood text-ink'
                         : 'border-transparent text-muted'
@@ -246,8 +390,35 @@ export function RouteDetailView({
         </div>
       </header>
 
-      {/* Stop Timeline List */}
-      <main className="flex-1 overflow-y-auto px-5 py-4 pb-12">
+      {/* Collapsible Live Route Map */}
+      {mapOpen && stops.length > 0 && (
+        <RouteMapPanel
+          stops={stops}
+          buses={dirBuses}
+          userLocation={userLocation}
+          focusedStopUid={focusedStopUid}
+        />
+      )}
+
+      {/* Stop Timeline List (with Pull-to-Refresh) */}
+      <main
+        ref={scrollContainerRef}
+        {...ptrBind}
+        className="flex-1 overflow-y-auto px-4 py-3 pb-16 relative"
+      >
+        {(pullDistance > 10 || ptrRefreshing) && (
+          <div
+            className="flex items-center justify-center py-2 text-[11px] font-mono-label text-oxblood"
+            style={{ height: ptrRefreshing ? 32 : pullDistance * 0.5 }}
+          >
+            {ptrRefreshing
+              ? 'REFRESHING...'
+              : pullDistance >= 60
+                ? '放開以更新動態'
+                : '下拉更新'}
+          </div>
+        )}
+
         <div className="max-w-md mx-auto">
           {error && (
             <div className="card-embedded rounded-xl p-4 mb-4 text-[13px] text-oxblood">
@@ -264,17 +435,20 @@ export function RouteDetailView({
               查無此路線站序資料
             </p>
           ) : (
-            <div className="card-embedded rounded-xl divide-y divide-hairline">
+            <div className="card-embedded rounded-xl divide-y divide-hairline overflow-hidden">
               {stops.map((stop, idx) => {
                 const eta = etaByStopUid.get(stop.StopUID);
-                const nearBus = nearByStopUid.get(stop.StopUID);
+                const nearBuses = nearBusesByStopUid.get(stop.StopUID) ?? [];
+                const arrivingBus = nearBuses.find((b) => b.A2EventType === 1);
+                const departingBus = nearBuses.find((b) => b.A2EventType === 0);
+
                 const isCircularTerminal =
                   isCircularRoute && (idx === 0 || idx === stops.length - 1);
 
                 const formatted = formatBusEta({
                   eta,
                   schedules,
-                  nearBus,
+                  nearBus: arrivingBus ?? departingBus,
                   direction: currentDirectionObj?.Direction ?? selectedDir,
                   stopUID: stop.StopUID,
                   firstStopUID: firstStop?.StopUID,
@@ -282,30 +456,36 @@ export function RouteDetailView({
                 });
 
                 const isSaved = savedStopUids.has(stop.StopUID);
+                const isNearest = nearestStopInfo?.stopUID === stop.StopUID;
+                const hasBusAtStop = Boolean(arrivingBus);
+                const hasBusBetween = Boolean(departingBus);
 
                 return (
                   <button
                     key={`${stop.StopUID}-${stop.StopSequence}`}
+                    ref={isNearest ? nearestRowRef : undefined}
                     type="button"
                     onClick={() => setActiveStop(stop)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left active:bg-ground transition-colors"
+                    className={`w-full pl-3.5 pr-2 py-3 flex items-center justify-between gap-2 text-left active:bg-ground/60 transition-colors relative ${
+                      isNearest ? 'bg-oxblood/[0.04]' : ''
+                    }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {/* ETA Pill */}
+                    {/* Left: ETA Pill + Stop Name */}
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span
-                        className={`font-mono-label w-20 shrink-0 text-center py-1 rounded-lg text-[12px] font-bold ${
+                        className={`font-mono-label w-[74px] shrink-0 text-center py-1 rounded-lg text-[12px] font-bold ${
                           formatted.isUrgent
                             ? 'bg-oxblood text-white'
                             : formatted.isDepartingSoon
-                              ? 'bg-surface text-oxblood border border-oxblood/30'
+                              ? 'bg-surface text-oxblood border border-oxblood/40'
                               : 'bg-neutral-pill text-ink'
                         }`}
                       >
                         {formatted.label}
                       </span>
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[15px] font-medium text-ink truncate">
                             {stop.StopName.Zh_tw}
                           </span>
@@ -313,18 +493,54 @@ export function RouteDetailView({
                             <Bookmark className="w-3.5 h-3.5 text-oxblood fill-oxblood shrink-0" />
                           )}
                         </div>
-                        {formatted.plateNumb && (
-                          <span className="font-mono-label text-[11px] text-muted block mt-0.5">
-                            {formatted.plateNumb}
-                            {nearBus ? (nearBus.A2EventType === 1 ? ' · 進站中' : ' · 離站') : ''}
+                        {isNearest && nearestStopInfo && (
+                          <span className="inline-flex items-center gap-1 font-mono-label text-[10px] text-oxblood mt-0.5">
+                            <LocateFixed className="w-3 h-3" />
+                            <span>離你最近 · {nearestStopInfo.distanceMeters}m</span>
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <span className="font-mono-label text-[11px] text-muted shrink-0">
-                      {String(stop.StopSequence).padStart(2, '0')}
-                    </span>
+                    {/* Right: Bus+ 風格垂直線軸與即時車輛標記 */}
+                    <div className="w-24 shrink-0 self-stretch flex items-center justify-end relative pr-2">
+                      {/* 垂直軌道線 */}
+                      <div
+                        className="w-[2px] bg-hairline absolute right-3.5"
+                        style={{
+                          top: idx === 0 ? '50%' : 0,
+                          bottom: idx === stops.length - 1 ? '50%' : 0,
+                        }}
+                      />
+
+                      {/* 在站上的公車標記 (進站中) */}
+                      {arrivingBus && (
+                        <span className="mr-5 px-1.5 py-0.5 rounded bg-oxblood text-white font-mono-label text-[10px] font-bold shadow-sm z-10 whitespace-nowrap">
+                          {arrivingBus.PlateNumb}
+                        </span>
+                      )}
+
+                      {/* 站點圓點 */}
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full z-10 border-2 ${
+                          hasBusAtStop
+                            ? 'bg-oxblood border-oxblood ring-4 ring-oxblood/20'
+                            : isNearest
+                              ? 'bg-surface border-oxblood'
+                              : 'bg-surface border-muted/60'
+                        }`}
+                      />
+
+                      {/* 離站往下一站路上的公車標記 */}
+                      {hasBusBetween && departingBus && (
+                        <div className="absolute right-2 -bottom-2.5 z-20 flex items-center gap-1">
+                          <span className="px-1.5 py-0.5 rounded bg-ink text-ground font-mono-label text-[9px] font-bold shadow-sm whitespace-nowrap">
+                            {departingBus.PlateNumb}
+                          </span>
+                          <span className="w-2 h-2 rounded-full bg-oxblood ring-2 ring-surface" />
+                        </div>
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -333,11 +549,25 @@ export function RouteDetailView({
         </div>
       </main>
 
+      {/* 滑離「離你最近」站牌時顯示的快速跳回按鈕 */}
+      {showJumpNearest && nearestStopInfo && (
+        <button
+          type="button"
+          onClick={() =>
+            nearestRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+          className="fixed bottom-6 right-5 z-30 card-embedded px-3.5 py-2 rounded-full bg-oxblood text-white text-[12px] font-medium flex items-center gap-1.5 shadow-lg active:opacity-90"
+        >
+          <LocateFixed className="w-3.5 h-3.5" />
+          <span>跳回離你最近</span>
+        </button>
+      )}
+
       {activeStop && currentDirectionObj && (
         <StopActionSheet
-          city={route.City}
-          routeUID={route.RouteUID}
-          routeName={route.RouteName.Zh_tw}
+          city={routeMeta.City}
+          routeUID={routeMeta.RouteUID}
+          routeName={routeMeta.RouteName.Zh_tw}
           direction={currentDirectionObj.Direction}
           directionLabel={getDirectionLabel(currentDirectionObj)}
           stop={activeStop}
@@ -345,9 +575,9 @@ export function RouteDetailView({
           onToggleFavorite={(groupId) =>
             onToggleFavorite(
               groupId,
-              route.City,
-              route.RouteUID,
-              route.RouteName.Zh_tw,
+              routeMeta.City,
+              routeMeta.RouteUID,
+              routeMeta.RouteName.Zh_tw,
               currentDirectionObj.Direction,
               getDirectionLabel(currentDirectionObj),
               activeStop
@@ -355,7 +585,21 @@ export function RouteDetailView({
           }
           onSelectOtherRoute={onSelectOtherRoute}
           onJumpToNearby={onJumpToNearby}
+          onFocusOnRouteMap={(stopUID) => {
+            setMapOpen(true);
+            setFocusedStopUid(stopUID);
+          }}
           onClose={() => setActiveStop(null)}
+        />
+      )}
+
+      {scheduleOpen && currentDirectionObj && (
+        <ScheduleModal
+          routeName={routeMeta.RouteName.Zh_tw}
+          directionLabel={getDirectionLabel(currentDirectionObj)}
+          direction={currentDirectionObj.Direction}
+          schedules={schedules}
+          onClose={() => setScheduleOpen(false)}
         />
       )}
     </div>

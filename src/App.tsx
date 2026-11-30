@@ -11,6 +11,7 @@ import type {
 import { getFavoriteGroups, saveFavoriteGroups } from './lib/db';
 import { fetchRouteLiveStatus } from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
+import { usePullToRefresh } from './lib/usePullToRefresh';
 import { SearchOverlay } from './components/SearchOverlay';
 import { RouteDetailView } from './components/RouteDetailView';
 import { GroupManagerModal } from './components/GroupManagerModal';
@@ -117,6 +118,20 @@ export default function App() {
   useEffect(() => {
     void refreshActiveGroupEtas();
   }, [refreshActiveGroupEtas]);
+
+  // 首頁收藏分群每 20 秒自動更新即時動態
+  useEffect(() => {
+    if (activeTab !== 'favorites') return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshActiveGroupEtas();
+      }
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [activeTab, refreshActiveGroupEtas]);
+
+  const { pullDistance, isRefreshing: ptrRefreshing, bind: ptrBind } =
+    usePullToRefresh(refreshActiveGroupEtas);
 
   const handleToggleFavorite = (
     groupId: string,
@@ -236,7 +251,22 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 px-5 py-4 pb-28 max-w-md w-full mx-auto">
+      <main
+        {...(activeTab === 'favorites' ? ptrBind : {})}
+        className="flex-1 px-5 py-4 pb-28 max-w-md w-full mx-auto"
+      >
+        {activeTab === 'favorites' && (pullDistance > 10 || ptrRefreshing) && (
+          <div
+            className="flex items-center justify-center py-1.5 text-[11px] font-mono-label text-oxblood"
+            style={{ height: ptrRefreshing ? 30 : pullDistance * 0.45 }}
+          >
+            {ptrRefreshing
+              ? 'REFRESHING...'
+              : pullDistance >= 60
+                ? '放開以更新動態'
+                : '下拉更新'}
+          </div>
+        )}
         {activeTab === 'favorites' && (
           <>
             {!activeGroup || activeGroup.items.length === 0 ? (

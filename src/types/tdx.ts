@@ -81,13 +81,41 @@ export interface BusScheduleStopTime {
   DepartureTime?: string; // HH:mm
 }
 
+export interface BusServiceDay {
+  Sunday?: number;
+  Monday?: number;
+  Tuesday?: number;
+  Wednesday?: number;
+  Thursday?: number;
+  Friday?: number;
+  Saturday?: number;
+}
+
 export interface BusSchedule {
   RouteUID: string;
   Direction: number;
   Timetables?: Array<{
     TripID: string;
+    ServiceDay?: BusServiceDay;
     StopTimes: BusScheduleStopTime[];
   }>;
+  Frequencys?: Array<{
+    StartTime: string;
+    EndTime: string;
+    MinHeadwayMins?: number;
+    MaxHeadwayMins?: number;
+    ServiceDay?: BusServiceDay;
+  }>;
+}
+
+export interface BusA1Position {
+  PlateNumb: string;
+  RouteUID: string;
+  Direction: number;
+  BusPosition: GeoPoint;
+  Speed?: number;
+  DutyStatus?: number;
+  BusStatus?: number;
 }
 
 export interface FavoriteStopItem {

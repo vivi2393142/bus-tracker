@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bike, Bookmark, Check, Bus, X } from 'lucide-react';
+import { Bike, Bookmark, Check, Bus, ExternalLink, MapPin, Navigation, X } from 'lucide-react';
 import type { BusEta, BusStopItem, FavoriteGroup, TdxCityScope } from '../types/tdx';
 import { fetchStopOtherRoutes } from '../lib/tdxClient';
 import { formatBusEta } from '../lib/etaFormatter';
@@ -15,6 +15,7 @@ interface StopActionSheetProps {
   onToggleFavorite: (groupId: string) => void;
   onSelectOtherRoute: (city: TdxCityScope, routeUID: string, routeName: string) => void;
   onJumpToNearby?: (lat: number, lon: number, stopName: string) => void;
+  onFocusOnRouteMap?: (stopUID: string) => void;
   onClose: () => void;
 }
 
@@ -29,6 +30,7 @@ export function StopActionSheet({
   onToggleFavorite,
   onSelectOtherRoute,
   onJumpToNearby,
+  onFocusOnRouteMap,
   onClose,
 }: StopActionSheetProps) {
   const [showOtherRoutes, setShowOtherRoutes] = useState(false);
@@ -189,6 +191,42 @@ export function StopActionSheet({
               <span>查看站牌附近 YouBike</span>
             </button>
           )}
+
+          {onFocusOnRouteMap && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onFocusOnRouteMap(stop.StopUID);
+              }}
+              className="w-full px-3.5 py-2.5 rounded-lg bg-ground flex items-center gap-2 text-[14px] font-medium text-ink active:bg-neutral-pill"
+            >
+              <MapPin className="w-4 h-4 text-muted" />
+              <span>在路線地圖上看站牌位置</span>
+            </button>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${stop.StopPosition.PositionLat},${stop.StopPosition.PositionLon}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-2.5 rounded-lg bg-ground border border-hairline flex items-center justify-center gap-1.5 text-[13px] font-medium text-ink active:bg-neutral-pill"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-muted" />
+              <span>Google 地圖</span>
+            </a>
+
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${stop.StopPosition.PositionLat},${stop.StopPosition.PositionLon}&travelmode=walking`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-2.5 rounded-lg bg-oxblood flex items-center justify-center gap-1.5 text-[13px] font-medium text-white active:opacity-90"
+            >
+              <Navigation className="w-3.5 h-3.5" />
+              <span>導航至站牌</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>

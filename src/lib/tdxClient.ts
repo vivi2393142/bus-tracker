@@ -1,4 +1,5 @@
 import type {
+  BusA1Position,
   BusEta,
   BusNearStop,
   BusRouteStatic,
@@ -158,6 +159,41 @@ export async function fetchRouteLiveStatus(
   ]);
 
   return { etas, nearStops };
+}
+
+/**
+ * 查詢單一路線車輛即時 GPS 位置（A1，開啟路線地圖時使用）。
+ */
+export async function fetchRouteBusPositions(
+  city: TdxCityScope,
+  routeUID: string,
+  routeName: string
+): Promise<BusA1Position[]> {
+  const scope = buildScopeSegment(city);
+  const encodedName = encodeURIComponent(routeName);
+  try {
+    return await fetchTdxJson<BusA1Position[]>(
+      `basic/v2/Bus/RealTimeByFrequency/${scope}/${encodedName}`,
+      {
+        $filter: `RouteUID eq '${routeUID}'`,
+        $select: 'PlateNumb,RouteUID,Direction,BusPosition,Speed,DutyStatus,BusStatus',
+      }
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 從本地 IndexedDB 或 TDX 取得路線的起訖站牌名稱（如「東湖」/「衡陽路」）。
+ */
+export async function ensureRouteMeta(route: BusRouteStatic): Promise<BusRouteStatic> {
+  if (route.DepartureStopNameZh && route.DestinationStopNameZh) {
+    return route;
+  }
+  const routes = await fetchCityRoutes(route.City);
+  const found = routes.find((r) => r.RouteUID === route.RouteUID);
+  return found ?? route;
 }
 
 /**
