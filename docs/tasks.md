@@ -1,21 +1,21 @@
 # Tasks: 台灣極簡公車查詢 PWA 實作計畫
 
-> **狀態**：規劃待審核（確認無誤後依序執行）
+> **狀態**：Phase 0 基礎架構已完成（待填入 TDX 金鑰後進入 Phase 1）
 
 ---
 
 ## Phase 0：專案初始化與 Vercel 基礎建設
 
-- [ ] **0.1 建立 Vite + React + TypeScript + Tailwind CSS 專案**
+- [x] **0.1 建立 Vite + React + TypeScript + Tailwind CSS 專案**
   - 設定 Google Fonts（`Newsreader`、`Inter`、`Space Mono`）與 CSS Design Tokens（依據 `design-system.md`）。
-- [ ] **0.2 設定 iPhone PWA (`manifest.webmanifest` & iOS Meta Tags)**
+- [x] **0.2 設定 iPhone PWA (`manifest.webmanifest` & iOS Meta Tags)**
   - 設定 `display: "standalone"`、`theme_color: "#f5f4f2"`、`viewport-fit=cover` 與 App Icon。
-- [ ] **0.3 建立 Vercel Serverless Functions 代理層 (`/api/`)**
+- [x] **0.3 建立 Vercel Serverless Functions 代理層 (`/api/`)**
   - `/api/tdx-token`：自動管理與快取 TDX OAuth 2.0 Token（24h 記憶體快取）。
   - `/api/tdx/[...path]`：安全轉發 TDX API 請求，隱藏 `TDX_CLIENT_ID` / `TDX_CLIENT_SECRET`。
   - `/api/resolve-gmap`：接收 Google Maps 分享短網址，跟隨 Redirect 解析出經緯度座標與地名。
 - [ ] **0.4 本地環境變數與 Vercel 部署測試**
-  - 建立 `.env.example`，確認本機 `vercel dev` 與線上 Vercel 部署皆可正常取得 TDX 資料。
+  - 建立 `.env.example`（已完成），待填入真實 TDX 金鑰後驗證本機 `vercel dev` 與線上 Vercel 部署皆可正常取得 TDX 資料。
 
 ---
 
