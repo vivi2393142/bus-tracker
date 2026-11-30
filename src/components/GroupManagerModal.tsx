@@ -203,7 +203,7 @@ export function GroupManagerModal({
               value={newGroupName}
               onChange={(e) => setNewGroupName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddGroup()}
-              placeholder="新增分群（如：公司到球場、嘉義車站）"
+              placeholder="輸入新分群名稱（如：通勤、假日）"
               className="flex-1 card-embedded rounded-lg px-3.5 py-2.5 text-[14px] text-ink placeholder:text-muted focus:outline-none"
             />
             <button
