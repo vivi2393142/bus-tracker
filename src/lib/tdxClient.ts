@@ -156,9 +156,44 @@ export function getCitiesForFilter(filter: SearchRegionFilter): TdxCityScope[] {
       return ['Taipei', 'NewTaipei'];
     case 'interCity':
       return ['InterCity'];
-    case 'all':
+    case 'taoyuan':
+      return ['Taoyuan'];
+    case 'taichung':
+      return ['Taichung'];
+    case 'tainan':
+      return ['Tainan'];
+    case 'kaohsiung':
+      return ['Kaohsiung'];
+    case 'keelung':
+      return ['Keelung'];
+    case 'hsinchu':
+      return ['Hsinchu', 'HsinchuCounty'];
+    case 'miaoli':
+      return ['MiaoliCounty'];
+    case 'changhua':
+      return ['ChanghuaCounty'];
+    case 'nantou':
+      return ['NantouCounty'];
+    case 'yunlin':
+      return ['YunlinCounty'];
+    case 'chiayi':
+      return ['Chiayi', 'ChiayiCounty'];
+    case 'pingtung':
+      return ['PingtungCounty'];
+    case 'yilan':
+      return ['YilanCounty'];
+    case 'hualien':
+      return ['HualienCounty'];
+    case 'taitung':
+      return ['TaitungCounty'];
+    case 'penghu':
+      return ['PenghuCounty'];
+    case 'kinmen':
+      return ['KinmenCounty'];
+    case 'lienchiang':
+      return ['LienchiangCounty'];
     default:
-      return ['Taipei', 'NewTaipei', 'InterCity', 'Chiayi', 'ChiayiCounty'];
+      return ['Taipei', 'NewTaipei'];
   }
 }
 

@@ -15,15 +15,40 @@ interface SearchOverlayProps {
   onSelectRoute: (route: BusRouteStatic) => void;
 }
 
-const REGION_OPTIONS: Array<{ id: SearchRegionFilter; label: string }> = [
-  { id: 'all', label: '全部' },
+const REGION_STORAGE_KEY = 'bus_tracker_search_region';
+
+const PRIMARY_REGIONS: Array<{ id: SearchRegionFilter; label: string }> = [
   { id: 'greaterTaipei', label: '雙北' },
   { id: 'interCity', label: '公路客運' },
+  { id: 'taoyuan', label: '桃園' },
+  { id: 'taichung', label: '台中' },
+  { id: 'tainan', label: '台南' },
+  { id: 'kaohsiung', label: '高雄' },
+];
+
+const OTHER_REGIONS: Array<{ id: SearchRegionFilter; label: string }> = [
+  { id: 'keelung', label: '基隆' },
+  { id: 'hsinchu', label: '新竹' },
+  { id: 'miaoli', label: '苗栗' },
+  { id: 'changhua', label: '彰化' },
+  { id: 'nantou', label: '南投' },
+  { id: 'yunlin', label: '雲林' },
+  { id: 'chiayi', label: '嘉義' },
+  { id: 'pingtung', label: '屏東' },
+  { id: 'yilan', label: '宜蘭' },
+  { id: 'hualien', label: '花蓮' },
+  { id: 'taitung', label: '台東' },
+  { id: 'penghu', label: '澎湖' },
+  { id: 'kinmen', label: '金門' },
+  { id: 'lienchiang', label: '連江' },
 ];
 
 export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
   const [query, setQuery] = useState('');
-  const [region, setRegion] = useState<SearchRegionFilter>('all');
+  const [region, setRegion] = useState<SearchRegionFilter>(() => {
+    const saved = localStorage.getItem(REGION_STORAGE_KEY) as SearchRegionFilter | null;
+    return saved ?? 'greaterTaipei';
+  });
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [routes, setRoutes] = useState<BusRouteStatic[]>([]);
   const [history, setHistory] = useState<SearchHistoryEntry[]>([]);
@@ -169,14 +194,17 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
           )}
         </div>
 
-        {/* Region Filter Pills */}
-        <div className="max-w-md mx-auto flex items-center justify-between mt-3">
+        {/* Region Filter Pills + All Taiwan Selector */}
+        <div className="max-w-md mx-auto flex items-center justify-between gap-2 mt-3">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {REGION_OPTIONS.map((opt) => (
+            {PRIMARY_REGIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setRegion(opt.id)}
+                onClick={() => {
+                  setRegion(opt.id);
+                  localStorage.setItem(REGION_STORAGE_KEY, opt.id);
+                }}
                 className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors shrink-0 ${
                   region === opt.id
                     ? 'bg-ink text-ground'
@@ -186,6 +214,31 @@ export function SearchOverlay({ onClose, onSelectRoute }: SearchOverlayProps) {
                 {opt.label}
               </button>
             ))}
+
+            <select
+              value={OTHER_REGIONS.some((r) => r.id === region) ? region : ''}
+              onChange={(e) => {
+                const val = e.target.value as SearchRegionFilter;
+                if (!val) return;
+                setRegion(val);
+                localStorage.setItem(REGION_STORAGE_KEY, val);
+              }}
+              aria-label="其他縣市"
+              className={`px-2.5 py-1 rounded-lg text-[12px] font-medium shrink-0 focus:outline-none ${
+                OTHER_REGIONS.some((r) => r.id === region)
+                  ? 'bg-ink text-ground'
+                  : 'bg-surface text-muted border border-hairline'
+              }`}
+            >
+              <option value="" disabled>
+                其他縣市 ▾
+              </option>
+              {OTHER_REGIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <button
