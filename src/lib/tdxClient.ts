@@ -5,6 +5,7 @@ import type {
   BusRouteStatic,
   BusSchedule,
   BusStopOfRoute,
+  FavoriteStopItem,
   MaaSRoutePlan,
   NearbyBikeStation,
   NearbyBusStop,
@@ -226,22 +227,26 @@ export async function fetchRouteStops(
   }
 
   const scope = buildScopeSegment(city);
-  const data = await fetchTdxJson<BusStopOfRoute[]>(
-    `basic/v2/Bus/StopOfRoute/${scope}/${encodeURIComponent(routeName)}`,
-    {
-      $filter: `RouteUID eq '${routeUID}'`,
-    }
-  );
+  const path =
+    city === 'InterCity'
+      ? `basic/v2/Bus/StopOfRoute/${scope}`
+      : `basic/v2/Bus/StopOfRoute/${scope}/${encodeURIComponent(routeName)}`;
+
+  const data = await fetchTdxJson<BusStopOfRoute[]>(path, {
+    $filter: `RouteUID eq '${routeUID}'`,
+  });
 
   // 若 RouteUID 篩選為空，退回直接用 routeName 結果（部分公路客運子路線 UID 略有差異）
   const result =
-    data.length > 0
+    data.length > 0 || city === 'InterCity'
       ? data
       : await fetchTdxJson<BusStopOfRoute[]>(
           `basic/v2/Bus/StopOfRoute/${scope}/${encodeURIComponent(routeName)}`
         );
 
-  await saveStopOfRoute(city, routeUID, result);
+  if (result.length > 0) {
+    await saveStopOfRoute(city, routeUID, result);
+  }
   return result;
 }
 
@@ -267,6 +272,74 @@ export async function getInstantRouteFromCache(route: BusRouteStatic): Promise<{
 }
 
 /**
+ * 依縣市批次查詢整個分群的即時到站時間（同縣市多條路線合併為 1 次 API 請求，大幅降低 429）。
+ */
+export async function fetchBatchGroupEtas(
+  items: FavoriteStopItem[],
+  forceRefresh = false
+): Promise<{
+  etasByItemId: Record<string, BusEta | undefined>;
+  rateLimited: boolean;
+}> {
+  const etasByItemId: Record<string, BusEta | undefined> = {};
+  let rateLimited = false;
+
+  // 先依 city 分組
+  const byCity = new Map<TdxCityScope, FavoriteStopItem[]>();
+  for (const item of items) {
+    const list = byCity.get(item.city) ?? [];
+    list.push(item);
+    byCity.set(item.city, list);
+  }
+
+  for (const [city, cityItems] of byCity.entries()) {
+    const scope = buildScopeSegment(city);
+    const uniqueRoutes = Array.from(new Set(cityItems.map((i) => i.routeUID)));
+    const uniqueStops = Array.from(new Set(cityItems.map((i) => i.stopUID)));
+    const cacheKey = `batch:${city}:${uniqueRoutes.sort().join(',')}:${uniqueStops.sort().join(',')}`;
+
+    const cached = liveEtaCache.get(cacheKey);
+    let etas: BusEta[];
+    if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
+      etas = cached.etas;
+    } else {
+      const routeFilter = uniqueRoutes.map((id) => `RouteUID eq '${id}'`).join(' or ');
+      const stopFilter = uniqueStops.map((id) => `StopUID eq '${id}'`).join(' or ');
+      try {
+        etas = await fetchTdxJson<BusEta[]>(
+          `basic/v2/Bus/EstimatedTimeOfArrival/${scope}`,
+          {
+            $filter: `(${routeFilter}) and (${stopFilter})`,
+            $select:
+              'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
+          }
+        );
+        liveEtaCache.set(cacheKey, { etas, expiresAt: Date.now() + LIVE_CACHE_TTL_MS });
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('429')) {
+          rateLimited = true;
+        }
+        continue;
+      }
+    }
+
+    for (const item of cityItems) {
+      const match = etas.find(
+        (e) =>
+          e.RouteUID === item.routeUID &&
+          e.StopUID === item.stopUID &&
+          e.Direction === item.direction
+      );
+      if (match) {
+        etasByItemId[item.id] = match;
+      }
+    }
+  }
+
+  return { etasByItemId, rateLimited };
+}
+
+/**
  * 僅查詢單一路線預估到站時間（供首頁收藏使用，減少一半 TDX 呼叫量），含 15 秒本地記憶體快取。
  */
 export async function fetchRouteEtaOnly(
@@ -282,15 +355,16 @@ export async function fetchRouteEtaOnly(
   }
 
   const scope = buildScopeSegment(city);
-  const encodedName = encodeURIComponent(routeName);
-  const etas = await fetchTdxJson<BusEta[]>(
-    `basic/v2/Bus/EstimatedTimeOfArrival/${scope}/${encodedName}`,
-    {
-      $filter: `RouteUID eq '${routeUID}'`,
-      $select:
-        'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
-    }
-  );
+  const path =
+    city === 'InterCity'
+      ? `basic/v2/Bus/EstimatedTimeOfArrival/${scope}`
+      : `basic/v2/Bus/EstimatedTimeOfArrival/${scope}/${encodeURIComponent(routeName)}`;
+
+  const etas = await fetchTdxJson<BusEta[]>(path, {
+    $filter: `RouteUID eq '${routeUID}'`,
+    $select:
+      'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
+  });
 
   liveEtaCache.set(cacheKey, { etas, expiresAt: Date.now() + LIVE_CACHE_TTL_MS });
   return etas;
@@ -315,15 +389,16 @@ export async function fetchRouteLiveStatus(
   }
 
   const scope = buildScopeSegment(city);
-  const encodedName = encodeURIComponent(routeName);
-  const nearStops = await fetchTdxJson<BusNearStop[]>(
-    `basic/v2/Bus/RealTimeNearStop/${scope}/${encodedName}`,
-    {
-      $filter: `RouteUID eq '${routeUID}'`,
-      $select:
-        'PlateNumb,RouteUID,Direction,StopUID,StopName,StopSequence,A2EventType,BusStatus',
-    }
-  ).catch(() => [] as BusNearStop[]);
+  const path =
+    city === 'InterCity'
+      ? `basic/v2/Bus/RealTimeNearStop/${scope}`
+      : `basic/v2/Bus/RealTimeNearStop/${scope}/${encodeURIComponent(routeName)}`;
+
+  const nearStops = await fetchTdxJson<BusNearStop[]>(path, {
+    $filter: `RouteUID eq '${routeUID}'`,
+    $select:
+      'PlateNumb,RouteUID,Direction,StopUID,StopName,StopSequence,A2EventType,BusStatus',
+  }).catch(() => [] as BusNearStop[]);
 
   liveNearCache.set(cacheKey, { nearStops, expiresAt: Date.now() + LIVE_CACHE_TTL_MS });
   return { etas, nearStops };

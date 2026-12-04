@@ -11,7 +11,7 @@ import type {
 import { getFavoriteGroups, saveFavoriteGroups } from './lib/db';
 import {
   fetchAuthStatus,
-  fetchRouteEtaOnly,
+  fetchBatchGroupEtas,
   setStoredAccessKey,
 } from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
@@ -51,6 +51,7 @@ export default function App() {
   const [refreshingGroup, setRefreshingGroup] = useState(false);
   const [refreshCycleKey, setRefreshCycleKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<string>('');
+  const [homeRateLimited, setHomeRateLimited] = useState(false);
   const [groupSlideDir, setGroupSlideDir] = useState<'left' | 'right' | null>(null);
 
   // 載入 IndexedDB 中的自訂分群，並支援 ?group=<id>、?gmap=<url> 與 ?key=<secret>
@@ -102,42 +103,17 @@ export default function App() {
     [groups, activeGroupId]
   );
 
-  const refreshActiveGroupEtas = useCallback(async () => {
+  const refreshActiveGroupEtas = useCallback(async (force = false) => {
     if (!activeGroup || activeGroup.items.length === 0) return;
     setRefreshingGroup(true);
+    setHomeRateLimited(false);
     try {
-      // 依 (city, routeUID, routeName) 去重查詢，節省 TDX 配額
-      const uniqueRoutes = new Map<
-        string,
-        { city: TdxCityScope; routeUID: string; routeName: string }
-      >();
-      for (const item of activeGroup.items) {
-        const key = `${item.city}:${item.routeUID}`;
-        if (!uniqueRoutes.has(key)) {
-          uniqueRoutes.set(key, {
-            city: item.city,
-            routeUID: item.routeUID,
-            routeName: item.routeName,
-          });
-        }
-      }
-
-      const results = await Promise.all(
-        Array.from(uniqueRoutes.values()).map(async (r) => {
-          const etas = await fetchRouteEtaOnly(r.city, r.routeUID, r.routeName);
-          return { key: `${r.city}:${r.routeUID}`, etas };
-        })
+      const { etasByItemId, rateLimited } = await fetchBatchGroupEtas(
+        activeGroup.items,
+        force
       );
-
-      const nextMap: Record<string, BusEta | undefined> = {};
-      for (const item of activeGroup.items) {
-        const routeRes = results.find((r) => r.key === `${item.city}:${item.routeUID}`);
-        const match = routeRes?.etas.find(
-          (e) => e.StopUID === item.stopUID && e.Direction === item.direction
-        );
-        nextMap[item.id] = match;
-      }
-      setGroupEtas((prev) => ({ ...prev, ...nextMap }));
+      setGroupEtas((prev) => ({ ...prev, ...etasByItemId }));
+      setHomeRateLimited(rateLimited);
       setRefreshCycleKey((k) => k + 1);
 
       const now = new Date();
@@ -168,9 +144,9 @@ export default function App() {
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void refreshActiveGroupEtas();
+        void refreshActiveGroupEtas(true);
       }
-    }, 30_000);
+    }, 45_000);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -371,6 +347,11 @@ export default function App() {
                   : ''
             }
           >
+            {homeRateLimited && (
+              <p className="font-mono-label text-[11px] text-oxblood mb-2">
+                TDX 免費額度每分鐘限 5 次，部分路線將於下次自動更新
+              </p>
+            )}
             {!activeGroup || activeGroup.items.length === 0 ? (
               <div className="card-embedded rounded-xl p-6 text-center">
                 <p className="font-mono-label text-[11px] uppercase tracking-[0.1em] text-oxblood mb-1.5">

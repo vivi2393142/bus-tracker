@@ -250,13 +250,13 @@ export function RouteDetailView({
     );
   }, [mapOpen, route.City, route.RouteUID, route.RouteName.Zh_tw]);
 
-  // 每 30 秒自動更新即時動態（降低 TDX 429 機率）
+  // 每 45 秒自動更新即時動態（配合 TDX 免費會員每分鐘 5 次上限）
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void refreshLiveOnly(true);
       }
-    }, 30_000);
+    }, 45_000);
     return () => window.clearInterval(timer);
   }, [refreshLiveOnly]);
 
