@@ -25,6 +25,7 @@ import {
   fetchRouteLiveStatus,
   fetchRouteSchedule,
   fetchRouteStops,
+  getInstantRouteFromCache,
   haversineMeters,
 } from '../lib/tdxClient';
 import { formatBusEta } from '../lib/etaFormatter';
@@ -93,39 +94,100 @@ export function RouteDetailView({
   const nearestRowRef = useRef<HTMLButtonElement | null>(null);
   const didAutoScrollRef = useRef(false);
 
-  // 取得使用者目前位置以標註「離你最近」站牌
+  // 優先讀取 5 分鐘內的快取定位，讓「離你最近」站牌立刻定位，再背景更新精準 GPS
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('bus_tracker_last_gps');
+      if (saved) {
+        const parsed = JSON.parse(saved) as { lat: number; lon: number; ts: number };
+        if (Date.now() - parsed.ts < 5 * 60_000) {
+          setUserLocation({ lat: parsed.lat, lon: parsed.lon });
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
-      (pos) => setUserLocation({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      (pos) => {
+        const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        setUserLocation(loc);
+        try {
+          localStorage.setItem(
+            'bus_tracker_last_gps',
+            JSON.stringify({ ...loc, ts: Date.now() })
+          );
+        } catch {
+          // ignore
+        }
+      },
       () => {},
       { enableHighAccuracy: false, timeout: 6000, maximumAge: 60_000 }
     );
   }, []);
 
   const loadStaticAndLive = useCallback(async () => {
-    setLoading(true);
     setError(null);
+    let hasInstantStops = false;
+
+    // 1. 先從 IndexedDB 秒開已快取的路線站序（不等待網路）
     try {
-      const [meta, stopDirs, live] = await Promise.all([
+      const instant = await getInstantRouteFromCache(route);
+      setRouteMeta(instant.meta);
+      if (instant.directions && instant.directions.length > 0) {
+        hasInstantStops = true;
+        setDirections(instant.directions);
+        if (!instant.directions.some((d) => d.Direction === selectedDir)) {
+          setSelectedDir(instant.directions[0].Direction);
+        }
+        setLoading(false);
+      }
+    } catch {
+      // ignore cache read error
+    }
+
+    if (!hasInstantStops) {
+      setLoading(true);
+    }
+
+    // 2. 若本地尚未有站序或起訖點，補抓靜態資料
+    let currentMeta = routeMeta;
+    try {
+      const [meta, stopDirs] = await Promise.all([
         ensureRouteMeta(route),
         fetchRouteStops(route.City, route.RouteUID, route.RouteName.Zh_tw),
-        fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw),
       ]);
-
+      currentMeta = meta;
       setRouteMeta(meta);
       setDirections(stopDirs);
+      if (stopDirs.length > 0 && !stopDirs.some((d) => d.Direction === selectedDir)) {
+        setSelectedDir(stopDirs[0].Direction);
+      }
+      setLoading(false);
+    } catch (err) {
+      setLoading(false);
+      if (!hasInstantStops) {
+        setError(err instanceof Error ? err.message : '無法載入路線站序');
+        return;
+      }
+    }
+
+    // 3. 背景更新即時到站秒數（即使 429 也不會蓋掉已顯示的站牌清單）
+    setRefreshing(true);
+    try {
+      const live = await fetchRouteLiveStatus(
+        route.City,
+        route.RouteUID,
+        route.RouteName.Zh_tw
+      );
       setEtas(live.etas);
       setNearStops(live.nearStops);
 
-      if (meta.isCircular) {
+      if (currentMeta.isCircular) {
         void fetchRouteSchedule(route.City, route.RouteUID, route.RouteName.Zh_tw).then(
           setSchedules
         );
-      }
-
-      if (stopDirs.length > 0 && !stopDirs.some((d) => d.Direction === selectedDir)) {
-        setSelectedDir(stopDirs[0].Direction);
       }
 
       const now = new Date();
@@ -133,35 +195,48 @@ export function RouteDetailView({
         `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : '無法載入路線動態');
-    } finally {
-      setLoading(false);
-    }
-  }, [route, selectedDir]);
-
-  const refreshLiveOnly = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const [live, positions] = await Promise.all([
-        fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw),
-        mapOpen
-          ? fetchRouteBusPositions(route.City, route.RouteUID, route.RouteName.Zh_tw)
-          : Promise.resolve(null),
-      ]);
-      setEtas(live.etas);
-      setNearStops(live.nearStops);
-      if (positions) setBusPositions(positions);
-
-      const now = new Date();
-      setLastUpdated(
-        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+      setError(
+        err instanceof Error && err.message.includes('429')
+          ? 'TDX 暫時限流 (429)，已保留站序，請稍後下拉重試'
+          : err instanceof Error
+            ? err.message
+            : '即時動態暫時無法更新'
       );
-    } catch {
-      // 背景自動刷新失敗時保留舊資料
     } finally {
       setRefreshing(false);
     }
-  }, [route.City, route.RouteUID, route.RouteName.Zh_tw, mapOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.City, route.RouteUID, route.RouteName.Zh_tw]);
+
+  const refreshLiveOnly = useCallback(
+    async (force = false) => {
+      setRefreshing(true);
+      setError(null);
+      try {
+        const [live, positions] = await Promise.all([
+          fetchRouteLiveStatus(route.City, route.RouteUID, route.RouteName.Zh_tw, force),
+          mapOpen
+            ? fetchRouteBusPositions(route.City, route.RouteUID, route.RouteName.Zh_tw)
+            : Promise.resolve(null),
+        ]);
+        setEtas(live.etas);
+        setNearStops(live.nearStops);
+        if (positions) setBusPositions(positions);
+
+        const now = new Date();
+        setLastUpdated(
+          `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+        );
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('429')) {
+          setError('TDX 暫時限流 (429)，請稍候再試');
+        }
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [route.City, route.RouteUID, route.RouteName.Zh_tw, mapOpen]
+  );
 
   useEffect(() => {
     void loadStaticAndLive();
@@ -175,18 +250,18 @@ export function RouteDetailView({
     );
   }, [mapOpen, route.City, route.RouteUID, route.RouteName.Zh_tw]);
 
-  // 每 20 秒自動更新即時動態
+  // 每 30 秒自動更新即時動態（降低 TDX 429 機率）
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void refreshLiveOnly();
+        void refreshLiveOnly(true);
       }
-    }, 20_000);
+    }, 30_000);
     return () => window.clearInterval(timer);
   }, [refreshLiveOnly]);
 
   const { pullDistance, isRefreshing: ptrRefreshing, bind: ptrBind } =
-    usePullToRefresh(refreshLiveOnly);
+    usePullToRefresh(() => refreshLiveOnly(true));
 
   const switchDirectionBy = (delta: 1 | -1) => {
     if (directions.length < 2) return;
@@ -376,7 +451,7 @@ export function RouteDetailView({
               </button>
               <button
                 type="button"
-                onClick={() => void refreshLiveOnly()}
+                onClick={() => void refreshLiveOnly(true)}
                 disabled={refreshing}
                 className="p-1.5 rounded-lg text-ink active:bg-neutral-pill disabled:opacity-40"
                 aria-label="重新整理"

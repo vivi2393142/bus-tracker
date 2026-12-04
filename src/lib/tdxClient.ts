@@ -62,11 +62,19 @@ function buildScopeSegment(city: TdxCityScope): string {
 
 let tdxQueue: Promise<void> = Promise.resolve();
 let lastTdxCallMs = 0;
-const MIN_REQUEST_GAP_MS = 500;
+let cooldownUntilMs = 0;
+const MIN_REQUEST_GAP_MS = 600;
+const LIVE_CACHE_TTL_MS = 15_000;
+
+const liveEtaCache = new Map<string, { etas: BusEta[]; expiresAt: number }>();
+const liveNearCache = new Map<string, { nearStops: BusNearStop[]; expiresAt: number }>();
 
 function enqueueTdxRequest<T>(fn: () => Promise<T>): Promise<T> {
   const run = tdxQueue.then(async () => {
-    const wait = Math.max(0, MIN_REQUEST_GAP_MS - (Date.now() - lastTdxCallMs));
+    const now = Date.now();
+    const waitCooldown = Math.max(0, cooldownUntilMs - now);
+    const waitGap = Math.max(0, MIN_REQUEST_GAP_MS - (now - lastTdxCallMs));
+    const wait = Math.max(waitCooldown, waitGap);
     if (wait > 0) {
       await new Promise((r) => setTimeout(r, wait));
     }
@@ -87,11 +95,15 @@ async function fetchTdxJson<T>(path: string, params: Record<string, string> = {}
   return enqueueTdxRequest(async () => {
     let res = await fetch(url, { headers: getApiHeaders() });
 
-    // 若觸發 TDX 瞬時頻率限制 (429)，等待 1.8 秒後自動重試一次
+    // 若觸發 TDX 瞬時頻率限制 (429)，等待 2.2 秒後自動重試一次
     if (res.status === 429) {
-      await new Promise((r) => setTimeout(r, 1800));
+      await new Promise((r) => setTimeout(r, 2200));
       lastTdxCallMs = Date.now();
       res = await fetch(url, { headers: getApiHeaders() });
+      if (res.status === 429) {
+        // 啟動 5 秒全域冷卻，避免後續請求繼續連環撞牆
+        cooldownUntilMs = Date.now() + 5000;
+      }
     }
 
     if (res.status === 401) {
@@ -234,33 +246,86 @@ export async function fetchRouteStops(
 }
 
 /**
- * 取得單一路線即時預估到站時間（N1）與進離站車輛（A2）。
+ * 立刻從本地 IndexedDB 讀取已快取的路線站序與起訖點，讓畫面零延遲秒開。
+ */
+export async function getInstantRouteFromCache(route: BusRouteStatic): Promise<{
+  meta: BusRouteStatic;
+  directions: BusStopOfRoute[] | null;
+}> {
+  const [cachedStops, cachedCity] = await Promise.all([
+    getCachedStopOfRoute(route.City, route.RouteUID),
+    route.DepartureStopNameZh && route.DestinationStopNameZh
+      ? Promise.resolve(null)
+      : getCachedCityRoutes(route.City),
+  ]);
+
+  const foundMeta = cachedCity?.routes.find((r) => r.RouteUID === route.RouteUID);
+  return {
+    meta: foundMeta ?? route,
+    directions: cachedStops?.directions ?? null,
+  };
+}
+
+/**
+ * 僅查詢單一路線預估到站時間（供首頁收藏使用，減少一半 TDX 呼叫量），含 15 秒本地記憶體快取。
+ */
+export async function fetchRouteEtaOnly(
+  city: TdxCityScope,
+  routeUID: string,
+  routeName: string,
+  forceRefresh = false
+): Promise<BusEta[]> {
+  const cacheKey = `${city}:${routeUID}`;
+  const cached = liveEtaCache.get(cacheKey);
+  if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
+    return cached.etas;
+  }
+
+  const scope = buildScopeSegment(city);
+  const encodedName = encodeURIComponent(routeName);
+  const etas = await fetchTdxJson<BusEta[]>(
+    `basic/v2/Bus/EstimatedTimeOfArrival/${scope}/${encodedName}`,
+    {
+      $filter: `RouteUID eq '${routeUID}'`,
+      $select:
+        'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
+    }
+  );
+
+  liveEtaCache.set(cacheKey, { etas, expiresAt: Date.now() + LIVE_CACHE_TTL_MS });
+  return etas;
+}
+
+/**
+ * 取得單一路線即時預估到站時間（N1）與進離站車輛（A2），含 15 秒本地記憶體快取。
  */
 export async function fetchRouteLiveStatus(
   city: TdxCityScope,
   routeUID: string,
-  routeName: string
+  routeName: string,
+  forceRefresh = false
 ): Promise<{ etas: BusEta[]; nearStops: BusNearStop[] }> {
+  const cacheKey = `${city}:${routeUID}`;
+  const cachedNear = liveNearCache.get(cacheKey);
+
+  const etas = await fetchRouteEtaOnly(city, routeUID, routeName, forceRefresh);
+
+  if (!forceRefresh && cachedNear && Date.now() < cachedNear.expiresAt) {
+    return { etas, nearStops: cachedNear.nearStops };
+  }
+
   const scope = buildScopeSegment(city);
   const encodedName = encodeURIComponent(routeName);
+  const nearStops = await fetchTdxJson<BusNearStop[]>(
+    `basic/v2/Bus/RealTimeNearStop/${scope}/${encodedName}`,
+    {
+      $filter: `RouteUID eq '${routeUID}'`,
+      $select:
+        'PlateNumb,RouteUID,Direction,StopUID,StopName,StopSequence,A2EventType,BusStatus',
+    }
+  ).catch(() => [] as BusNearStop[]);
 
-  const [etas, nearStops] = await Promise.all([
-    fetchTdxJson<BusEta[]>(
-      `basic/v2/Bus/EstimatedTimeOfArrival/${scope}/${encodedName}`,
-      {
-        $filter: `RouteUID eq '${routeUID}'`,
-        $select: 'StopUID,StopName,RouteUID,RouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb',
-      }
-    ),
-    fetchTdxJson<BusNearStop[]>(
-      `basic/v2/Bus/RealTimeNearStop/${scope}/${encodedName}`,
-      {
-        $filter: `RouteUID eq '${routeUID}'`,
-        $select: 'PlateNumb,RouteUID,Direction,StopUID,StopName,StopSequence,A2EventType,BusStatus',
-      }
-    ).catch(() => [] as BusNearStop[]),
-  ]);
-
+  liveNearCache.set(cacheKey, { nearStops, expiresAt: Date.now() + LIVE_CACHE_TTL_MS });
   return { etas, nearStops };
 }
 

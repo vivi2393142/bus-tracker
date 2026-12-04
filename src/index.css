@@ -102,7 +102,7 @@
 }
 
 .animate-eta-ring {
-  animation: eta-ring-sweep 20s linear forwards;
+  animation: eta-ring-sweep 30s linear forwards;
 }
 
 @keyframes slide-from-right {

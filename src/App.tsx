@@ -11,7 +11,7 @@ import type {
 import { getFavoriteGroups, saveFavoriteGroups } from './lib/db';
 import {
   fetchAuthStatus,
-  fetchRouteLiveStatus,
+  fetchRouteEtaOnly,
   setStoredAccessKey,
 } from './lib/tdxClient';
 import { formatBusEta } from './lib/etaFormatter';
@@ -124,8 +124,8 @@ export default function App() {
 
       const results = await Promise.all(
         Array.from(uniqueRoutes.values()).map(async (r) => {
-          const live = await fetchRouteLiveStatus(r.city, r.routeUID, r.routeName);
-          return { key: `${r.city}:${r.routeUID}`, etas: live.etas };
+          const etas = await fetchRouteEtaOnly(r.city, r.routeUID, r.routeName);
+          return { key: `${r.city}:${r.routeUID}`, etas };
         })
       );
 
@@ -155,7 +155,7 @@ export default function App() {
     void refreshActiveGroupEtas();
   }, [refreshActiveGroupEtas]);
 
-  // 僅在「收藏分頁實際處於最前景且無遮罩／子頁面」時，才每 20 秒自動更新
+  // 僅在「收藏分頁實際處於最前景且無遮罩／子頁面」時，才每 30 秒自動更新
   useEffect(() => {
     const isHomeActive =
       activeTab === 'favorites' &&
@@ -170,7 +170,7 @@ export default function App() {
       if (document.visibilityState === 'visible') {
         void refreshActiveGroupEtas();
       }
-    }, 20_000);
+    }, 30_000);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
